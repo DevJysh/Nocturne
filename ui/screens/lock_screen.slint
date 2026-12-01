@@ -1,0 +1,318 @@
+import { Theme } from "../theme.slint";
+import { MoonlitBackdrop } from "../components/butterfly_particles.slint";
+import { FeatherEyeEmblem } from "../components/feather_eye.slint";
+import { PeacockButton, PeacockInput, Icon, IconButton } from "../components/common_controls.slint";
+
+// Identity gate — a calm, editorial front door to the atelier.
+export component LockScreen inherits Rectangle {
+    in property <string> status-message: "Enter your passcode to step inside";
+    in property <string> user-name: "";
+    in property <string> error-message: "";
+    in property <int> failed-attempts: 0;
+    in property <bool> biometric-available: true;
+    in property <bool> camouflage-mode: false;
+
+    callback biometric-unlock-requested();
+    callback pin-submitted(string);
+    callback toggle-camouflage();
+
+    property <bool> show-pin-pad: !biometric-available;
+    property <string> pin-input: "";
+    property <bool> show-passcode: false;
+    property <bool> holding: false;
+    property <float> scan-progress: holding ? 1.0 : 0.0;
+
+    animate scan-progress {
+        duration: Theme.reduce-motion ? 120ms : 900ms;
+        easing: ease-out;
+    }
+
+    MoonlitBackdrop {
+        width: parent.width;
+        height: parent.height;
+        show-butterflies: !camouflage-mode;
+    }
+
+    // Editorial top strip (clears the system status bar)
+    HorizontalLayout {
+        x: 32px;
+        y: 46px;
+        width: parent.width - 64px;
+        alignment: space-between;
+        Text {
+            text: camouflage-mode ? "SHADOW FAN" : "NOCTURNE";
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 3px;
+            color: Theme.accent-secondary;
+        }
+        Text {
+            text: "PRIVATE · OFFLINE · ENCRYPTED";
+            font-size: 10px;
+            font-weight: 500;
+            letter-spacing: 1.6px;
+            color: Theme.text-muted;
+        }
+    }
+
+    // Centered composition column — keeps every element on the optical axis
+    // regardless of tablet width.
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 0;
+        width: min(parent.width - 48px, 600px);
+        height: parent.height;
+
+        VerticalLayout {
+            width: parent.width;
+            height: parent.height;
+            alignment: center;
+            spacing: 22px;
+
+            HorizontalLayout {
+                alignment: center;
+                FeatherEyeEmblem {
+                    size: 96px;
+                    lit: true;
+                    pulsing: true;
+                    gold-shimmer: scan-progress > 0.7;
+                }
+            }
+
+            VerticalLayout {
+                alignment: center;
+                spacing: 6px;
+
+                Text {
+                    text: camouflage-mode ? "Shadow Fan" : "Nocturne";
+                    font-family: Theme.font-display;
+                    font-size: Theme.font-3xl;
+                    font-weight: 600;
+                    letter-spacing: 1px;
+                    color: Theme.text-primary;
+                    horizontal-alignment: center;
+                }
+
+                Text {
+                    text: root.user-name == ""
+                        ? "A private atelier for memory, tarot & the people you keep."
+                        : "Welcome back, " + root.user-name + ".";
+                    font-size: Theme.font-xs;
+                    color: Theme.text-secondary;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+            }
+
+            // Hold-to-enter ring
+            if !show-pin-pad : HorizontalLayout {
+                alignment: center;
+
+                Rectangle {
+                    height: 236px;
+                    width: 236px;
+                    background: transparent;
+
+                    // Unfurling fan petals
+                    for idx in 9 : Rectangle {
+                        property <angle> ang: -160deg + idx * 17.5deg;
+                        property <length> r: 92px * scan-progress;
+                        width: 16px;
+                        height: 16px;
+                        border-radius: 8px;
+                        background: mod(idx, 3) == 0 ? Theme.accent-secondary : Theme.accent-primary;
+                        opacity: scan-progress * 0.8;
+                        visible: scan-progress > 0.05;
+                        x: (parent.width / 2) + r * cos(ang) - 8px;
+                        y: (parent.height / 2) + r * sin(ang) - 8px;
+                    }
+
+                    Rectangle {
+                        property <length> d: 168px;
+                        x: (parent.width - d) / 2;
+                        y: (parent.height - d) / 2;
+                        width: d;
+                        height: d;
+                        border-radius: d / 2;
+                        background: @radial-gradient(circle, #123B34 0%, #071A17 70%);
+                        border-width: holding ? 3px : 1.5px;
+                        border-color: scan-progress > 0.6 ? Theme.accent-secondary : Theme.border-gold;
+                        drop-shadow-color: Theme.accent-primary;
+                        drop-shadow-blur: holding ? 34px : 18px;
+
+                        animate border-width { duration: Theme.anim-fast; }
+                        animate drop-shadow-blur { duration: Theme.anim-normal; }
+
+                        Rectangle {
+                            property <length> inner: parent.width * (0.34 + 0.6 * scan-progress);
+                            x: (parent.width - inner) / 2;
+                            y: (parent.height - inner) / 2;
+                            width: inner;
+                            height: inner;
+                            border-radius: inner / 2;
+                            background: @radial-gradient(circle, #2ED3C240 0%, #2ED3C200 72%);
+                            opacity: 0.9;
+                        }
+
+                        FeatherEyeEmblem {
+                            size: 54px;
+                            x: (parent.width - self.width) / 2;
+                            y: 30px;
+                            lit: true;
+                            pulsing: holding;
+                            gold-shimmer: scan-progress > 0.6;
+                        }
+
+                        VerticalLayout {
+                            y: parent.height - 62px;
+                            width: parent.width;
+                            alignment: center;
+                            spacing: 2px;
+                            Text {
+                                text: holding ? "Scanning…" : "Hold to enter";
+                                font-size: Theme.font-sm;
+                                font-weight: 600;
+                                color: Theme.text-primary;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: "biometric unlock";
+                                font-size: 9px;
+                                letter-spacing: 1.4px;
+                                color: Theme.accent-primary;
+                                horizontal-alignment: center;
+                            }
+                        }
+
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            accessible-role: button;
+                            accessible-label: "Hold to unlock with biometrics";
+                            pointer-event(ev) => {
+                                if ev.kind == PointerEventKind.down {
+                                    root.holding = true;
+                                } else if ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel {
+                                    root.holding = false;
+                                }
+                            }
+                            clicked => { root.biometric-unlock-requested(); }
+                        }
+                    }
+                }
+            }
+
+            // PIN / passphrase
+            if show-pin-pad : HorizontalLayout {
+                alignment: center;
+
+                Rectangle {
+                    width: min(400px, parent.width);
+                    border-radius: Theme.radius-xl;
+                    background: Theme.surface;
+                    border-width: 1px;
+                    border-color: Theme.border;
+                    drop-shadow-color: Theme.shadow-color;
+                    drop-shadow-blur: 30px;
+                    drop-shadow-offset-y: 12px;
+
+                    VerticalLayout {
+                        padding: 24px;
+                        spacing: 14px;
+
+                        Text {
+                            text: "Enter your passcode";
+                            font-family: Theme.font-display;
+                            font-size: Theme.font-xl;
+                            font-weight: 600;
+                            color: Theme.text-primary;
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            PeacockInput {
+                                horizontal-stretch: 1;
+                                text <=> root.pin-input;
+                                placeholder: "Passcode or PIN";
+                                password: !root.show-passcode;
+                                a11y-label: "Passcode or PIN";
+                                accepted => {
+                                    root.pin-submitted(root.pin-input);
+                                    root.pin-input = "";
+                                }
+                            }
+                            IconButton {
+                                icon: root.show-passcode ? @image-url("../icons/eye-off.svg") : @image-url("../icons/eye.svg");
+                                button-size: 44px;
+                                glyph-size: 18px;
+                                a11y-label: root.show-passcode ? "Hide passcode" : "Show passcode";
+                                clicked => { root.show-passcode = !root.show-passcode; }
+                            }
+                        }
+
+                        PeacockButton {
+                            label: "Unlock";
+                            primary: true;
+                            clicked => {
+                                root.pin-submitted(root.pin-input);
+                                root.pin-input = "";
+                            }
+                        }
+
+                        Text {
+                            text: "Protected by SQLCipher + Argon2id · nothing leaves this device";
+                            font-size: Theme.font-2xs;
+                            color: Theme.text-muted;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            if root.error-message != "" : Text {
+                text: root.error-message + (root.failed-attempts > 0 ? (" · attempt " + root.failed-attempts) : "");
+                font-size: Theme.font-xs;
+                font-weight: 500;
+                color: Theme.danger;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+
+            HorizontalLayout {
+                alignment: center;
+                spacing: 12px;
+
+                if biometric-available : PeacockButton {
+                    label: show-pin-pad ? "Use feather ring" : "Use passcode";
+                    ghost: true;
+                    clicked => { root.show-pin-pad = !root.show-pin-pad; }
+                }
+
+                PeacockButton {
+                    label: camouflage-mode ? "Peacock theme" : "Camouflage";
+                    ghost: true;
+                    clicked => { root.toggle-camouflage(); }
+                }
+            }
+        }
+    }
+
+    // Bottom trust line
+    HorizontalLayout {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 40px;
+        alignment: center;
+        spacing: 8px;
+        Icon {
+            source: @image-url("../icons/shield.svg");
+            icon-size: 13px;
+            tint: Theme.text-muted;
+        }
+        Text {
+            text: "On-device only. No account, no cloud, no telemetry.";
+            font-size: Theme.font-2xs;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+        }
+    }
+}

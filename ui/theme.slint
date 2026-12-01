@@ -1,0 +1,228 @@
+// Nocturne Design System — "Holographic Atelier"
+// A dark, glassy HUD: cyan holo-light, electric blue, violet, and a restrained
+// peacock-gold accent. 0 = Hologram, 1 = Shadow (camouflage/vault), 2 = Daylight.
+
+import "fonts/Inter-Regular.ttf";
+import "fonts/Inter-Medium.ttf";
+import "fonts/Inter-SemiBold.ttf";
+import "fonts/Inter-Bold.ttf";
+import "fonts/CormorantGaramond-SemiBold.ttf";
+
+export global Theme {
+    // 0 = Hologram (default), 1 = Shadow Fan (Camouflage/Vault), 2 = Daylight
+    in-out property <int> mode: 0;
+
+    // Accessibility & performance toggles
+    in-out property <bool> large-text: false;
+    in-out property <bool> high-contrast: false;
+    in-out property <bool> reduce-motion: false;
+    in-out property <bool> performance-mode: false;
+
+    // Responsive layout state (updated from root Window dimensions)
+    in-out property <bool> is-phone: false;
+    in-out property <bool> is-tablet-portrait: false;
+    in-out property <bool> is-tablet-landscape: true;
+
+    // Typography — technical sans for the HUD, serif for the brand mark.
+    out property <string> font-display: "Inter";
+    out property <string> font-ui: "Inter";
+    out property <string> font-serif: "Cormorant Garamond";
+
+    // Raw holographic palette
+    out property <color> midnight-indigo: #03070D;
+    out property <color> holo-cyan: #38E1D0;
+    out property <color> holo-blue: #5B8CFF;
+    out property <color> holo-violet: #B18CFF;
+    out property <color> holo-magenta: #FF5C9E;
+    out property <color> royal-violet: #6E5BFF;
+    out property <color> electric-violet: #9C8CFF;
+    out property <color> plum: #FF5C9E;
+    out property <color> peacock-teal: #38E1D0;
+    out property <color> peacock-emerald: #46E6A8;
+    out property <color> gold: #D9B36C;
+    out property <color> copper: #FFB86B;
+    out property <color> cream: #EAFBFF;
+
+    // Shadow Fan accents (indigo-black + crimson feather-eye + soft trim)
+    out property <color> shadow-bg: #07050F;
+    out property <color> shadow-surface: #120E24;
+    out property <color> shadow-crimson: #C92A4A;
+    out property <color> shadow-crimson-bright: #E84363;
+    out property <color> shadow-trim: #D6D8E0;
+
+    // Semantic surfaces
+    out property <color> bg:
+        mode == 1 ? #07050F :
+        mode == 2 ? #EDF4F6 :
+        #040A10;
+
+    out property <color> bg-deep:
+        mode == 1 ? #04030A :
+        mode == 2 ? #E2EDF0 :
+        #02060A;
+
+    out property <color> surface:
+        mode == 1 ? #120E24E6 :
+        mode == 2 ? #FFFFFFF2 :
+        #071520E6;
+
+    out property <color> surface-elevated:
+        mode == 1 ? #1B1533F2 :
+        mode == 2 ? #FFFFFFFF :
+        #0B2030F2;
+
+    out property <color> surface-muted:
+        mode == 1 ? #17122BE6 :
+        mode == 2 ? #E7F0F2 :
+        #05101AE6;
+
+    // Semantic text (4.5:1+ contrast, boosted in high-contrast)
+    out property <color> text-primary:
+        high-contrast ? (mode == 2 ? #02070D : #FFFFFF) :
+        mode == 1 ? #ECEEF5 :
+        mode == 2 ? #081A22 :
+        #E6FBFF;
+
+    out property <color> text-secondary:
+        high-contrast ? (mode == 2 ? #102A33 : #E6F8FF) :
+        mode == 1 ? #A8AEBF :
+        mode == 2 ? #3C5A64 :
+        #8FB8C4;
+
+    out property <color> text-muted:
+        mode == 1 ? #7C8296 :
+        mode == 2 ? #6A828A :
+        #5C7F8C;
+
+    // Accents
+    out property <color> accent-primary:
+        mode == 1 ? #E84363 :
+        mode == 2 ? #0E8A8A :
+        #38E1D0;
+
+    out property <color> accent-secondary:
+        mode == 1 ? #E84363 :
+        mode == 2 ? #4B5BD6 :
+        #9C8CFF;
+
+    out property <color> accent-violet:
+        mode == 1 ? #682442 :
+        mode == 2 ? #4B3E9E :
+        #B18CFF;
+
+    out property <color> accent-plum:
+        mode == 1 ? #8A1E38 :
+        mode == 2 ? #B83A78 :
+        #FF5C9E;
+
+    out property <color> accent-copper:
+        mode == 1 ? #D6D8E0 :
+        mode == 2 ? #C77A2C :
+        #FFB86B;
+
+    // Borders & hairlines
+    out property <color> border:
+        high-contrast ? (mode == 2 ? #081A22 : #E6FBFF) :
+        mode == 1 ? #322A4A :
+        mode == 2 ? #C9DCE1 :
+        #123442;
+
+    out property <color> border-accent:
+        mode == 1 ? #E84363 :
+        mode == 2 ? #0E8A8A :
+        #38E1D0;
+
+    out property <color> border-gold:
+        mode == 1 ? #D6D8E0 :
+        mode == 2 ? #A9782E :
+        #D9B36C;
+
+    // HUD grid / scanlines
+    out property <color> grid-line:
+        mode == 1 ? #C92A4A :
+        mode == 2 ? #0E8A8A :
+        #38E1D0;
+
+    // Glass, scrims & shadows
+    out property <color> glass:
+        mode == 2 ? #FFFFFFC8 :
+        #FFFFFF0A;
+
+    out property <color> glass-strong:
+        mode == 2 ? #FFFFFFE6 :
+        #FFFFFF18;
+
+    out property <color> scrim:
+        mode == 2 ? #10202AAA :
+        #01050AD9;
+
+    out property <color> shadow-color: #00000080;
+
+    // Gradients (brushes)
+    out property <brush> gradient-hero:
+        mode == 1 ? @linear-gradient(135deg, #1A0A16 0%, #0A0710 55%, #12040C 100%) :
+        mode == 2 ? @linear-gradient(135deg, #F7FCFD 0%, #E8F3F5 55%, #DDEBEF 100%) :
+        @linear-gradient(135deg, #061826 0%, #040C16 48%, #0A0A20 100%);
+
+    out property <brush> gradient-feather:
+        mode == 1 ? @linear-gradient(120deg, #C92A4A 0%, #E84363 55%, #D6D8E0 100%) :
+        mode == 2 ? @linear-gradient(120deg, #0E8A8A 0%, #38E1D0 45%, #4B5BD6 100%) :
+        @linear-gradient(120deg, #38E1D0 0%, #5B8CFF 48%, #B18CFF 100%);
+
+    out property <brush> gradient-gold:
+        mode == 1 ? @linear-gradient(135deg, #E6E8F0 0%, #D6D8E0 45%, #8A8F9E 100%) :
+        @linear-gradient(135deg, #F6E3A6 0%, #D9B36C 45%, #A9782E 100%);
+
+    out property <brush> gradient-teal:
+        mode == 2 ? @linear-gradient(160deg, #F2FBFC 0%, #E4F4F6 100%) :
+        @linear-gradient(160deg, #0A2230 0%, #04101A 100%);
+
+    // Glass panel brush used by cards
+    out property <brush> glass-panel:
+        mode == 2 ? @linear-gradient(160deg, #FFFFFFF5 0%, #F1F9FAF0 100%) :
+        @linear-gradient(160deg, #0C2231E6 0%, #061420E0 100%);
+
+    // Status colors
+    out property <color> danger: #FF6B7A;
+    out property <color> success: #46E6A8;
+    out property <color> warning: #FFB86B;
+
+    // Typography scale (scaled by large-text)
+    out property <float> text-scale: large-text ? 1.22 : 1.0;
+    out property <length> font-2xs: 10px * text-scale;
+    out property <length> font-xs: 12px * text-scale;
+    out property <length> font-sm: 14px * text-scale;
+    out property <length> font-md: 16px * text-scale;
+    out property <length> font-lg: 19px * text-scale;
+    out property <length> font-xl: 24px * text-scale;
+    out property <length> font-2xl: 32px * text-scale;
+    out property <length> font-3xl: 44px * text-scale;
+
+    // Spacing & radii — tighter radii read as technical glass.
+    out property <length> space-xs: 4px;
+    out property <length> space-sm: 8px;
+    out property <length> space-md: 14px;
+    out property <length> space-lg: 22px;
+    out property <length> space-xl: 32px;
+    out property <length> space-2xl: 48px;
+
+    out property <length> radius-xs: 4px;
+    out property <length> radius-sm: 8px;
+    out property <length> radius-md: 12px;
+    out property <length> radius-lg: 16px;
+    out property <length> radius-xl: 22px;
+    out property <length> radius-pill: 999px;
+
+    // Animation durations (0ms when reduce-motion is enabled)
+    out property <duration> anim-fast: reduce-motion ? 0ms : 120ms;
+    out property <duration> anim-normal: reduce-motion ? 0ms : 240ms;
+    out property <duration> anim-slow: reduce-motion ? 0ms : 440ms;
+    out property <duration> anim-breathe: reduce-motion ? 0ms : 2400ms;
+
+    // Mood scale (holo spectrum: magenta -> violet -> cyan -> mint -> gold)
+    out property <color> mood-1: #FF5C9E;
+    out property <color> mood-2: #9C8CFF;
+    out property <color> mood-3: #38E1D0;
+    out property <color> mood-4: #46E6A8;
+    out property <color> mood-5: #D9B36C;
+}

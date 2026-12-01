@@ -1,0 +1,455 @@
+import { Theme } from "../theme.slint";
+import { EventCountdownItem, SuggestionItem } from "../models.slint";
+import { CountdownRing } from "../components/countdown_ring.slint";
+import { FeatherEyeDivider } from "../components/feather_eye.slint";
+import { PeacockCard, PeacockButton, SectionHeader, Icon } from "../components/common_controls.slint";
+
+// Editorial home: card of the day, birth arcana, reflection prompt, quick
+// actions, upcoming events and on-device suggestions.
+export component HomeScreen inherits Rectangle {
+    in property <string> birth-arcana-title: "The Star & Strength (17 / 8)";
+    in property <string> card-of-day-name: "The Star";
+    in property <string> card-of-day-summary: "Quiet clarity after a long season; steady your gaze on what endures.";
+    in property <image> card-of-day-image;
+    in property <string> daily-prompt: "What small habit gave you calm today?";
+    in property <int> diary-streak: 0;
+    in property <[EventCountdownItem]> next-events: [];
+    in property <[SuggestionItem]> suggestions: [];
+    in property <string> greeting: "Good evening.";
+    in property <bool> is-decoy-session: false;
+
+    callback navigate(string);
+    callback open-search();
+    callback quick-new-entry();
+    callback lock-now();
+    callback call-clicked();
+    callback open-card-of-day();
+    callback open-birth-arcana();
+    callback suggestion-action(int);
+
+    background: transparent;
+
+    Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-height: content.preferred-height + (Theme.is-phone ? 120px : 48px);
+
+        content := VerticalLayout {
+            width: parent.width;
+            padding: Theme.is-phone ? 18px : 32px;
+            spacing: 24px;
+
+            // Header
+            HorizontalLayout {
+                alignment: space-between;
+                spacing: 16px;
+
+                VerticalLayout {
+                    spacing: 2px;
+                    Text {
+                        text: is-decoy-session ? "QUIET MODE" : "YOUR ATELIER";
+                        font-size: 10px;
+                        font-weight: 600;
+                        letter-spacing: 2.6px;
+                        color: Theme.accent-secondary;
+                    }
+                    Text {
+                        text: is-decoy-session ? "Welcome back." : root.greeting;
+                        font-family: Theme.font-display;
+                        font-size: Theme.is-phone ? Theme.font-2xl : Theme.font-3xl;
+                        font-weight: 600;
+                        color: Theme.text-primary;
+                    }
+                    Text {
+                        text: (Theme.is-phone
+                            ? "Diary, tarot & people"
+                            : "A quiet place for memory, tarot & the people you keep")
+                            + (root.diary-streak == 0
+                                ? " · no streak yet"
+                                : " · " + root.diary-streak + " day streak");
+                        font-size: Theme.font-xs;
+                        color: Theme.text-secondary;
+                        overflow: elide;
+                    }
+                }
+
+                if !Theme.is-phone : HorizontalLayout {
+                    spacing: 10px;
+                    PeacockButton {
+                        label: "Birth Arcana";
+                        ghost: true;
+                        clicked => { root.open-birth-arcana(); }
+                    }
+                    PeacockButton {
+                        label: "Lock";
+                        clicked => { root.lock-now(); }
+                    }
+                }
+            }
+
+            // Hero row
+            HorizontalLayout {
+                spacing: 18px;
+                alignment: stretch;
+
+                // Card of the day
+                PeacockCard {
+                    horizontal-stretch: 3;
+                    gold-trim: true;
+                    elevated: true;
+                    min-height: Theme.is-phone ? 250px : 330px;
+
+                    HorizontalLayout {
+                        padding: Theme.is-phone ? 16px : 24px;
+                        spacing: Theme.is-phone ? 16px : 28px;
+                        alignment: center;
+
+                        // Real card artwork
+                        Rectangle {
+                            width: Theme.is-phone ? 110px : 176px;
+                            height: Theme.is-phone ? 176px : 282px;
+                            border-radius: Theme.radius-md;
+                            background: #0B0A10;
+                            border-width: 1.5px;
+                            border-color: Theme.border-gold;
+                            clip: true;
+                            drop-shadow-color: #00000080;
+                            drop-shadow-blur: 24px;
+                            drop-shadow-offset-y: 12px;
+
+                            Image {
+                                width: parent.width;
+                                height: parent.height;
+                                source: root.card-of-day-image;
+                                image-fit: cover;
+                            }
+                            Rectangle {
+                                x: 6px;
+                                y: 6px;
+                                width: parent.width - 12px;
+                                height: parent.height - 12px;
+                                border-radius: Theme.radius-sm;
+                                background: transparent;
+                                border-width: 1px;
+                                border-color: #E6C06C66;
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 10px;
+
+                            Text {
+                                text: "CARD OF THE DAY";
+                                font-size: 10px;
+                                font-weight: 600;
+                                letter-spacing: 2.2px;
+                                color: Theme.accent-secondary;
+                            }
+                            Text {
+                                text: root.card-of-day-name;
+                                font-family: Theme.font-display;
+                                font-size: Theme.is-phone ? Theme.font-xl : Theme.font-3xl;
+                                font-weight: 600;
+                                color: Theme.text-primary;
+                                wrap: word-wrap;
+                            }
+                            Rectangle {
+                                height: 1px;
+                                width: 56px;
+                                background: Theme.accent-secondary;
+                                opacity: 0.6;
+                            }
+                            Text {
+                                text: root.card-of-day-summary;
+                                font-size: Theme.font-sm;
+                                color: Theme.text-secondary;
+                                wrap: word-wrap;
+                                overflow: elide;
+                                max-lines: Theme.is-phone ? 5 : 100;
+                                max-width: 460px;
+                            }
+                            PeacockButton {
+                                label: Theme.is-phone ? "Open reading" : "Open today's reading";
+                                primary: true;
+                                clicked => { root.open-card-of-day(); }
+                            }
+                        }
+                    }
+                }
+
+                // Right column (tablet landscape)
+                if Theme.is-tablet-landscape : VerticalLayout {
+                    width: 320px;
+                    spacing: 18px;
+
+                    PeacockCard {
+                        VerticalLayout {
+                            padding: 20px;
+                            spacing: 8px;
+                            Text {
+                                text: "BIRTH ARCANA";
+                                font-size: 10px;
+                                font-weight: 600;
+                                letter-spacing: 2px;
+                                color: Theme.accent-primary;
+                            }
+                            Text {
+                                text: root.birth-arcana-title;
+                                font-family: Theme.font-display;
+                                font-size: Theme.font-lg;
+                                font-weight: 600;
+                                color: Theme.text-primary;
+                                wrap: word-wrap;
+                            }
+                            PeacockButton {
+                                label: "Explore";
+                                ghost: true;
+                                clicked => { root.open-birth-arcana(); }
+                            }
+                        }
+                    }
+
+                    PeacockCard {
+                        vertical-stretch: 1;
+                        VerticalLayout {
+                            padding: 20px;
+                            spacing: 8px;
+                            Text {
+                                text: "REFLECTION";
+                                font-size: 10px;
+                                font-weight: 600;
+                                letter-spacing: 2px;
+                                color: Theme.accent-secondary;
+                            }
+                            Text {
+                                text: "“" + root.daily-prompt + "”";
+                                font-family: Theme.font-display;
+                                font-size: Theme.font-lg;
+                                font-weight: 600;
+                                color: Theme.text-primary;
+                                wrap: word-wrap;
+                            }
+                            PeacockButton {
+                                label: "Write in diary";
+                                clicked => { root.quick-new-entry(); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Compact stack for portrait / phone
+            if !Theme.is-tablet-landscape : VerticalLayout {
+                spacing: 14px;
+
+                PeacockCard {
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 8px;
+                        Text {
+                            text: "BIRTH ARCANA";
+                            font-size: 10px;
+                            font-weight: 600;
+                            letter-spacing: 2px;
+                            color: Theme.accent-primary;
+                        }
+                        Text {
+                            text: root.birth-arcana-title;
+                            font-family: Theme.font-display;
+                            font-size: Theme.font-lg;
+                            font-weight: 600;
+                            color: Theme.text-primary;
+                            wrap: word-wrap;
+                        }
+                        PeacockButton {
+                            label: "Explore";
+                            ghost: true;
+                            clicked => { root.open-birth-arcana(); }
+                        }
+                    }
+                }
+
+                PeacockCard {
+                    VerticalLayout {
+                        padding: 18px;
+                        spacing: 8px;
+                        Text {
+                            text: "REFLECTION";
+                            font-size: 10px;
+                            font-weight: 600;
+                            letter-spacing: 2px;
+                            color: Theme.accent-secondary;
+                        }
+                        Text {
+                            text: "“" + root.daily-prompt + "”";
+                            font-family: Theme.font-display;
+                            font-size: Theme.font-lg;
+                            font-weight: 600;
+                            color: Theme.text-primary;
+                            wrap: word-wrap;
+                        }
+                        PeacockButton {
+                            label: "Write in diary";
+                            clicked => { root.quick-new-entry(); }
+                        }
+                    }
+                }
+            }
+
+            // Quick actions
+            FeatherEyeDivider { label: "QUICK ACTIONS"; }
+            HorizontalLayout {
+                spacing: 12px;
+                for action in [
+                    { id: "entry", label: "New entry", sub: "Capture the day", icon: @image-url("../icons/pen-line.svg") },
+                    { id: "tarot", label: "Draw a card", sub: "One-card pull", icon: @image-url("../icons/wand-2.svg") },
+                    { id: "people", label: "People", sub: "Log a moment", icon: @image-url("../icons/users.svg") },
+                    { id: "voice", label: "Voice note", sub: "Speak freely", icon: @image-url("../icons/mic.svg") },
+                ] : PeacockCard {
+                    horizontal-stretch: 1;
+                    min-height: 92px;
+
+                    HorizontalLayout {
+                        padding: 16px;
+                        spacing: 12px;
+                        alignment: center;
+
+                        Rectangle {
+                            width: 40px;
+                            height: 40px;
+                            border-radius: Theme.radius-md;
+                            background: Theme.gradient-teal;
+                            border-width: 1px;
+                            border-color: Theme.border;
+
+                            Icon {
+                                source: action.icon;
+                                icon-size: 19px;
+                                tint: Theme.accent-primary;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 1px;
+                            Text {
+                                text: action.label;
+                                font-size: Theme.font-sm;
+                                font-weight: 600;
+                                color: Theme.text-primary;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: action.sub;
+                                font-size: Theme.font-2xs;
+                                color: Theme.text-secondary;
+                                overflow: elide;
+                            }
+                        }
+                    }
+
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            if action.id == "entry" { root.quick-new-entry(); }
+                            else if action.id == "tarot" { root.open-card-of-day(); }
+                            else { root.navigate(action.id); }
+                        }
+                    }
+                }
+            }
+
+            // Next events — or an invitation when the ledger is still empty.
+            if root.next-events.length == 0 : PeacockCard {
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 8px;
+                    Text {
+                        text: "NO CELEBRATIONS YET";
+                        font-size: 10px;
+                        font-weight: 600;
+                        letter-spacing: 2px;
+                        color: Theme.accent-secondary;
+                    }
+                    Text {
+                        text: "Add the people you keep and their birthdays will surface here, counted quietly.";
+                        font-size: Theme.font-sm;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                    PeacockButton {
+                        label: "Add someone";
+                        ghost: true;
+                        clicked => { root.navigate("people"); }
+                    }
+                }
+            }
+
+            if root.next-events.length > 0 : VerticalLayout {
+                spacing: 12px;
+                FeatherEyeDivider { label: "NEXT 3 EVENTS"; }
+
+                if Theme.is-tablet-landscape : HorizontalLayout {
+                    spacing: 12px;
+                    for ev in root.next-events : Rectangle {
+                        horizontal-stretch: 1;
+                        CountdownRing {
+                            item: ev;
+                            compact: true;
+                            clicked => { root.navigate("people"); }
+                        }
+                    }
+                }
+                if !Theme.is-tablet-landscape : VerticalLayout {
+                    spacing: 10px;
+                    for ev in root.next-events : CountdownRing {
+                        item: ev;
+                        compact: true;
+                        clicked => { root.navigate("people"); }
+                    }
+                }
+            }
+
+            // Suggestions
+            if root.suggestions.length > 0 : VerticalLayout {
+                spacing: 12px;
+                FeatherEyeDivider { label: "ON-DEVICE REFLECTIONS"; }
+
+                for sug[idx] in root.suggestions : PeacockCard {
+                    HorizontalLayout {
+                        padding: 16px;
+                        spacing: 14px;
+                        alignment: space-between;
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 3px;
+                            Text {
+                                text: sug.title;
+                                font-size: Theme.font-sm;
+                                font-weight: 600;
+                                color: Theme.text-primary;
+                            }
+                            Text {
+                                text: sug.body;
+                                font-size: Theme.font-xs;
+                                color: Theme.text-secondary;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        PeacockButton {
+                            label: sug.action-label;
+                            clicked => { root.suggestion-action(idx); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

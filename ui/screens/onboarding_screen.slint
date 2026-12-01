@@ -1,0 +1,906 @@
+import { Theme } from "../theme.slint";
+import { MoonlitBackdrop } from "../components/butterfly_particles.slint";
+import { FeatherEyeEmblem } from "../components/feather_eye.slint";
+import {
+    PeacockButton, PeacockCard, PeacockInput, Icon, IconButton
+} from "../components/common_controls.slint";
+
+// A labelled password field with a reveal toggle. Local to onboarding so the
+// first-run flow can explain each key in place.
+component SecretField inherits VerticalLayout {
+    in property <string> label: "";
+    in-out property <string> text: "";
+    in property <string> placeholder: "";
+    in property <string> hint: "";
+    callback edited(string);
+    callback accepted();
+
+    property <bool> revealed: false;
+    spacing: 6px;
+
+    Text {
+        text: root.label;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 1.6px;
+        color: Theme.text-secondary;
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+        PeacockInput {
+            horizontal-stretch: 1;
+            text <=> root.text;
+            placeholder: root.placeholder;
+            password: !root.revealed;
+            a11y-label: root.label;
+            edited(t) => { root.edited(t); }
+            accepted => { root.accepted(); }
+        }
+        IconButton {
+            icon: root.revealed ? @image-url("../icons/eye-off.svg") : @image-url("../icons/eye.svg");
+            button-size: 44px;
+            glyph-size: 18px;
+            a11y-label: root.revealed ? "Hide passcode" : "Show passcode";
+            clicked => { root.revealed = !root.revealed; }
+        }
+    }
+
+    if root.hint != "" : Text {
+        text: root.hint;
+        font-size: Theme.font-2xs;
+        color: Theme.text-muted;
+        wrap: word-wrap;
+    }
+}
+
+component SummaryRow inherits HorizontalLayout {
+    in property <string> label: "";
+    in property <string> value: "";
+    in property <bool> ok: false;
+    spacing: 10px;
+    alignment: space-between;
+    Text {
+        text: root.label;
+        font-size: Theme.font-2xs;
+        color: Theme.text-secondary;
+    }
+    HorizontalLayout {
+        spacing: 5px;
+        Text {
+            text: root.value;
+            font-size: Theme.font-2xs;
+            font-weight: 600;
+            color: root.ok ? Theme.success : Theme.text-muted;
+            overflow: elide;
+        }
+        Icon {
+            source: root.ok ? @image-url("../icons/check.svg") : @image-url("../icons/clock.svg");
+            icon-size: 12px;
+            tint: root.ok ? Theme.success : Theme.text-muted;
+        }
+    }
+}
+
+// The changing content inside the onboarding card.
+component StepPanel inherits VerticalLayout {
+    in property <int> step: 0;
+    in-out property <string> primary: "";
+    in-out property <string> primary-confirm: "";
+    in-out property <string> duress: "";
+    in-out property <string> duress-confirm: "";
+    in-out property <string> vault: "";
+    in-out property <string> vault-confirm: "";
+    in-out property <string> name-input: "";
+    in-out property <string> birthdate-input: "";
+    in property <int> strength: 0;
+    in property <int> duress-strength: 0;
+    in property <int> vault-strength: 0;
+    in property <string> strength-hint: "";
+    in property <string> setup-error: "";
+    callback assess(string);
+    callback assess-duress(string);
+    callback assess-vault(string);
+
+    spacing: 14px;
+
+    // ── Welcome ────────────────────────────────────────────────────────────
+    if root.step == 0 : VerticalLayout {
+        spacing: 16px;
+
+        Rectangle {
+            height: 156px;
+            background: transparent;
+
+            Rectangle {
+                width: 150px;
+                height: 150px;
+                border-radius: 75px;
+                x: (parent.width - self.width) / 2;
+                y: 3px;
+                background: transparent;
+                border-width: 1px;
+                border-color: #38E1D055;
+            }
+            Rectangle {
+                width: 112px;
+                height: 112px;
+                border-radius: 56px;
+                x: (parent.width - self.width) / 2;
+                y: 22px;
+                background: transparent;
+                border-width: 1px;
+                border-color: #9C8CFF66;
+            }
+            FeatherEyeEmblem {
+                size: 64px;
+                lit: true;
+                pulsing: true;
+                gold-shimmer: true;
+                x: (parent.width - self.width) / 2;
+                y: 46px;
+            }
+            Text {
+                text: "ATELIER SEAL";
+                font-size: 8px;
+                font-weight: 700;
+                letter-spacing: 2.8px;
+                color: Theme.accent-secondary;
+                horizontal-alignment: center;
+                y: 126px;
+                width: parent.width;
+            }
+        }
+
+        for feat in [
+            { icon: @image-url("../icons/shield.svg"), title: "On-device only", body: "Your snapshot and photos are sealed with XChaCha20-Poly1305." },
+            { icon: @image-url("../icons/key-round.svg"), title: "Three keys, three doors", body: "Daily entry, a duress decoy, and a hidden vault." },
+            { icon: @image-url("../icons/moon.svg"), title: "Yours to keep", body: "No account, no server, nothing to subscribe to." },
+        ] : HorizontalLayout {
+            spacing: 12px;
+            alignment: start;
+            Rectangle {
+                width: 34px;
+                height: 34px;
+                border-radius: Theme.radius-sm;
+                background: Theme.surface-muted;
+                border-width: 1px;
+                border-color: Theme.border;
+                Icon {
+                    source: feat.icon;
+                    icon-size: 16px;
+                    tint: Theme.accent-primary;
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 1px;
+                Text {
+                    text: feat.title;
+                    font-size: Theme.font-xs;
+                    font-weight: 600;
+                    color: Theme.text-primary;
+                }
+                Text {
+                    text: feat.body;
+                    font-size: Theme.font-2xs;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+
+    // ── Primary passcode ───────────────────────────────────────────────────
+    if root.step == 1 : VerticalLayout {
+        spacing: 12px;
+
+        SecretField {
+            label: "NEW PASSCODE";
+            text <=> root.primary;
+            placeholder: "4+ characters";
+            edited(t) => { root.assess(t); }
+        }
+
+        SecretField {
+            label: "CONFIRM PASSCODE";
+            text <=> root.primary-confirm;
+            placeholder: "Type it again";
+        }
+
+        // Strength meter
+        HorizontalLayout {
+            spacing: 6px;
+            for i in 4 : Rectangle {
+                height: 3px;
+                horizontal-stretch: 1;
+                border-radius: 2px;
+                background: root.strength > i
+                    ? (root.strength >= 4 ? Theme.success : (root.strength >= 3 ? Theme.accent-primary : Theme.warning))
+                    : Theme.border;
+            }
+        }
+        Text {
+            text: root.strength-hint;
+            font-size: Theme.font-2xs;
+            color: root.strength >= 3 ? Theme.success : Theme.text-secondary;
+        }
+
+        if root.primary != "" && root.primary-confirm != "" && root.primary != root.primary-confirm : Text {
+            text: "The two passcodes do not match yet.";
+            font-size: Theme.font-2xs;
+            color: Theme.warning;
+        }
+
+        Rectangle { height: 2px; background: transparent; }
+
+        Text {
+            text: "A passcode is stored only as an Argon2id hash. Nocturne never keeps the words themselves.";
+            font-size: Theme.font-2xs;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+    }
+
+    // ── Duress passcode ────────────────────────────────────────────────────
+    if root.step == 2 : VerticalLayout {
+        spacing: 12px;
+
+        SecretField {
+            label: "DURESS PASSCODE";
+            text <=> root.duress;
+            placeholder: "A believable second key";
+            edited(t) => { root.assess-duress(t); }
+        }
+
+        SecretField {
+            label: "CONFIRM DURESS PASSCODE";
+            text <=> root.duress-confirm;
+            placeholder: "Type it again";
+        }
+
+        if root.duress != "" && root.duress == root.primary : Text {
+            text: "Choose a different passcode from your daily key.";
+            font-size: Theme.font-2xs;
+            color: Theme.warning;
+        }
+        if root.duress != "" && root.duress-confirm != "" && root.duress != root.duress-confirm : Text {
+            text: "The two duress passcodes do not match yet.";
+            font-size: Theme.font-2xs;
+            color: Theme.warning;
+        }
+
+        Rectangle {
+            border-radius: Theme.radius-sm;
+            background: Theme.surface-muted;
+            border-width: 1px;
+            border-color: Theme.border;
+            HorizontalLayout {
+                padding: 12px;
+                spacing: 10px;
+                alignment: start;
+                Icon {
+                    source: @image-url("../icons/eye-off.svg");
+                    icon-size: 16px;
+                    tint: Theme.accent-secondary;
+                    y: 2px;
+                }
+                Text {
+                    text: "Under duress, this key opens a normal-looking atelier with an empty diary and no vault. Your real entries never appear.";
+                    font-size: Theme.font-2xs;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+    }
+
+    // ── Vault passcode ─────────────────────────────────────────────────────
+    if root.step == 3 : VerticalLayout {
+        spacing: 12px;
+
+        SecretField {
+            label: "VAULT PASSCODE";
+            text <=> root.vault;
+            placeholder: "A separate key";
+            edited(t) => { root.assess-vault(t); }
+        }
+
+        SecretField {
+            label: "CONFIRM VAULT PASSCODE";
+            text <=> root.vault-confirm;
+            placeholder: "Type it again";
+        }
+
+        if root.vault != "" && (root.vault == root.primary || (root.duress != "" && root.vault == root.duress)) : Text {
+            text: "Use a passcode that is not your daily or duress key.";
+            font-size: Theme.font-2xs;
+            color: Theme.warning;
+        }
+        if root.vault != "" && root.vault-confirm != "" && root.vault != root.vault-confirm : Text {
+            text: "The two vault passcodes do not match yet.";
+            font-size: Theme.font-2xs;
+            color: Theme.warning;
+        }
+
+        Rectangle {
+            border-radius: Theme.radius-sm;
+            background: Theme.surface-muted;
+            border-width: 1px;
+            border-color: Theme.border;
+            HorizontalLayout {
+                padding: 12px;
+                spacing: 10px;
+                alignment: start;
+                Icon {
+                    source: @image-url("../icons/lock.svg");
+                    icon-size: 16px;
+                    tint: Theme.accent-primary;
+                    y: 2px;
+                }
+                Text {
+                    text: "The vault opens only after you are already inside, and it stays locked during a duress session.";
+                    font-size: Theme.font-2xs;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                    horizontal-stretch: 1;
+                }
+            }
+        }
+    }
+
+    // ── Profile + review ───────────────────────────────────────────────────
+    if root.step == 4 : VerticalLayout {
+        spacing: 12px;
+
+        Text {
+            text: "DISPLAY NAME";
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 1.6px;
+            color: Theme.text-secondary;
+        }
+        PeacockInput {
+            text <=> root.name-input;
+            placeholder: "What should the atelier call you?";
+            a11y-label: "Display name";
+        }
+
+        Text {
+            text: "BIRTHDATE";
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 1.6px;
+            color: Theme.text-secondary;
+        }
+        PeacockInput {
+            text <=> root.birthdate-input;
+            placeholder: "YYYY-MM-DD (optional)";
+            a11y-label: "Birthdate, year-month-day";
+        }
+
+        Rectangle { height: 2px; background: transparent; }
+
+        Rectangle {
+            border-radius: Theme.radius-sm;
+            background: Theme.surface-muted;
+            border-width: 1px;
+            border-color: Theme.border;
+            VerticalLayout {
+                padding: 12px;
+                spacing: 8px;
+                SummaryRow { label: "Daily passcode"; value: "Set"; ok: true; }
+                SummaryRow { label: "Duress key"; value: root.duress == "" ? "Not set" : "Set"; ok: root.duress != ""; }
+                SummaryRow { label: "Hidden vault"; value: "Set"; ok: true; }
+                SummaryRow { label: "Name"; value: root.name-input == "" ? "Later" : root.name-input; ok: root.name-input != ""; }
+            }
+        }
+    }
+}
+
+// First-run setup: four keys, one quiet room.
+export component OnboardingScreen inherits Rectangle {
+    in-out property <int> current-step: 0;
+    in-out property <string> primary: "";
+    in-out property <string> primary-confirm: "";
+    in-out property <string> duress: "";
+    in-out property <string> duress-confirm: "";
+    in-out property <string> vault: "";
+    in-out property <string> vault-confirm: "";
+    in-out property <string> name-input: "";
+    in-out property <string> birthdate-input: "";
+
+    in property <int> strength: 0;
+    in property <int> duress-strength: 0;
+    in property <int> vault-strength: 0;
+    in property <string> strength-hint: "At least 4 characters";
+    in-out property <string> setup-error: "";
+
+    callback assess(string);
+    callback assess-duress(string);
+    callback assess-vault(string);
+    callback complete(string, string, string, string, string);
+
+    property <bool> wide: Theme.is-tablet-landscape;
+    property <bool> phone: Theme.is-phone;
+    property <bool> primary-valid: primary != "" && primary == primary-confirm && strength > 0;
+    property <bool> duress-valid: duress == "" || (duress == duress-confirm && duress-strength > 0 && duress != primary);
+    property <bool> vault-valid: vault != "" && vault == vault-confirm && vault-strength > 0
+        && vault != primary && (duress == "" || vault != duress);
+
+    property <string> eyebrow:
+        current-step == 0 ? "FIRST LIGHT" :
+        current-step == 1 ? "STEP 1 OF 4 · THE FRONT DOOR" :
+        current-step == 2 ? "STEP 2 OF 4 · UNDER PRESSURE" :
+        current-step == 3 ? "STEP 3 OF 4 · THE HIDDEN VAULT" :
+        "STEP 4 OF 4 · THE LEDGER";
+
+    property <string> headline:
+        current-step == 0 ? "A quiet room, locked to you." :
+        current-step == 1 ? "Choose your front-door key." :
+        current-step == 2 ? "A second key, for pressure." :
+        current-step == 3 ? "One more lock, further in." :
+        "Sign your atelier.";
+
+    property <string> body:
+        current-step == 0 ? "Nocturne keeps your diary, your people and your readings on this device alone. Before you step inside, set the keys only you know." :
+        current-step == 1 ? "This opens your atelier every day. A six-digit PIN or a short phrase both work — length is the strongest defence." :
+        current-step == 2 ? "Entering the duress passcode opens a believable, empty atelier — never your real diary. Keep it different from your daily key." :
+        current-step == 3 ? "The vault sits behind a separate passcode, even after you are inside. Use something you do not use anywhere else." :
+        "Optional, and only on this device. Your birthdate unlocks the birth arcana engraved on your home dial.";
+
+    property <string> cta:
+        current-step == 0 ? "Begin setup" :
+        current-step == 1 ? "Continue" :
+        current-step == 2 ? "Add duress key" :
+        current-step == 3 ? "Set vault key" :
+        "Seal the atelier";
+
+    property <bool> can-advance:
+        current-step == 0 ? true :
+        current-step == 1 ? primary-valid :
+        current-step == 2 ? (duress != "" && duress-valid) :
+        current-step == 3 ? vault-valid :
+        true;
+
+    // Gentle crossfade between steps.
+    property <float> panel-opacity: 1;
+    property <bool> settling: false;
+    animate panel-opacity { duration: Theme.anim-normal; easing: ease-out; }
+    changed current-step => {
+        if !Theme.reduce-motion {
+            panel-opacity = 0;
+            settling = true;
+        }
+    }
+    Timer {
+        interval: 60ms;
+        running: root.settling;
+        triggered => {
+            root.settling = false;
+            root.panel-opacity = 1;
+        }
+    }
+
+    background: transparent;
+
+    MoonlitBackdrop {
+        width: parent.width;
+        height: parent.height;
+        show-butterflies: root.current-step == 0 && !root.phone;
+    }
+
+    // ── Brand strip ────────────────────────────────────────────────────────
+    HorizontalLayout {
+        x: root.phone ? 22px : 36px;
+        y: root.phone ? 28px : 30px;
+        width: parent.width - (root.phone ? 44px : 72px);
+        height: 28px;
+        alignment: space-between;
+
+        HorizontalLayout {
+            spacing: 10px;
+            FeatherEyeEmblem { size: 26px; lit: true; pulsing: true; }
+            Text {
+                text: "NOCTURNE";
+                font-size: 10px;
+                font-weight: 700;
+                letter-spacing: 3.2px;
+                color: Theme.accent-primary;
+                vertical-alignment: center;
+            }
+        }
+
+        Text {
+            text: root.current-step == 0 ? "PRIVATE · OFFLINE · ENCRYPTED"
+                : "STEP " + root.current-step + " / 4";
+            font-size: 10px;
+            font-weight: 600;
+            letter-spacing: 1.6px;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+        }
+    }
+
+    // ── Body ───────────────────────────────────────────────────────────────
+    Flickable {
+        x: 0;
+        y: root.phone ? 66px : 84px;
+        width: parent.width;
+        height: parent.height - self.y;
+        content-width: self.width;
+        content-height: max(content.preferred-height + 56px, self.height);
+
+        content := VerticalLayout {
+            width: parent.width;
+            min-height: parent.height;
+            alignment: center;
+            padding-left: root.phone ? 22px : 40px;
+            padding-right: root.phone ? 22px : 40px;
+            padding-bottom: 28px;
+            spacing: 22px;
+
+            // Two-column editorial layout on wide tablets.
+            if root.wide : HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 48px;
+                alignment: center;
+
+                VerticalLayout {
+                    width: 340px;
+                    spacing: 18px;
+                    alignment: start;
+
+                    Text {
+                        text: root.eyebrow;
+                        font-size: 10px;
+                        font-weight: 700;
+                        letter-spacing: 2.4px;
+                        color: Theme.accent-primary;
+                    }
+
+                    Text {
+                        text: root.headline;
+                        font-family: Theme.font-serif;
+                        font-size: 50px;
+                        font-weight: 600;
+                        color: Theme.text-primary;
+                        wrap: word-wrap;
+                    }
+
+                    Text {
+                        text: root.body;
+                        font-size: Theme.font-sm;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+
+                    // Vertical progress rail
+                    VerticalLayout {
+                        spacing: 10px;
+                        for s in [
+                            { n: 1, label: "Front door", sub: "Daily passcode" },
+                            { n: 2, label: "Duress", sub: "Decoy entry" },
+                            { n: 3, label: "Hidden vault", sub: "Second lock" },
+                            { n: 4, label: "Ledger", sub: "Your name" },
+                        ] : HorizontalLayout {
+                            height: 38px;
+                            spacing: 12px;
+                            alignment: start;
+
+                            Rectangle {
+                                width: 26px;
+                                height: 26px;
+                                border-radius: 13px;
+                                y: (parent.height - self.height) / 2;
+                                background: root.current-step > s.n ? Theme.accent-primary
+                                    : (root.current-step == s.n ? Theme.surface-elevated : transparent);
+                                border-width: 1px;
+                                border-color: root.current-step >= s.n ? Theme.accent-primary : Theme.border;
+
+                                if root.current-step > s.n : Icon {
+                                    source: @image-url("../icons/check.svg");
+                                    icon-size: 13px;
+                                    tint: #04120F;
+                                    x: (parent.width - self.width) / 2;
+                                    y: (parent.height - self.height) / 2;
+                                }
+                                if root.current-step <= s.n : Text {
+                                    text: s.n;
+                                    font-size: 10px;
+                                    font-weight: 700;
+                                    color: root.current-step == s.n ? Theme.accent-primary : Theme.text-muted;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    width: parent.width;
+                                    height: parent.height;
+                                }
+                            }
+
+                            VerticalLayout {
+                                vertical-stretch: 1;
+                                alignment: center;
+                                spacing: 0px;
+                                Text {
+                                    text: s.label;
+                                    font-size: Theme.font-xs;
+                                    font-weight: root.current-step == s.n ? 600 : 500;
+                                    color: root.current-step >= s.n ? Theme.text-primary : Theme.text-muted;
+                                }
+                                if root.current-step == s.n : Text {
+                                    text: s.sub;
+                                    font-size: Theme.font-2xs;
+                                    color: Theme.accent-primary;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Right: the working panel
+                HorizontalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    PeacockCard {
+                        width: 520px;
+                        elevated: true;
+                        gold-trim: root.current-step == 0;
+
+                        VerticalLayout {
+                            padding: root.phone ? 20px : 28px;
+                            spacing: 16px;
+                            opacity: root.panel-opacity;
+
+                            StepPanel {
+                                step: root.current-step;
+                                primary <=> root.primary;
+                                primary-confirm <=> root.primary-confirm;
+                                duress <=> root.duress;
+                                duress-confirm <=> root.duress-confirm;
+                                vault <=> root.vault;
+                                vault-confirm <=> root.vault-confirm;
+                                name-input <=> root.name-input;
+                                birthdate-input <=> root.birthdate-input;
+                                strength: root.strength;
+                                duress-strength: root.duress-strength;
+                                vault-strength: root.vault-strength;
+                                strength-hint: root.strength-hint;
+                                setup-error: root.setup-error;
+                                assess(code) => { root.assess(code); }
+                                assess-duress(code) => { root.assess-duress(code); }
+                                assess-vault(code) => { root.assess-vault(code); }
+                            }
+
+                            // Error banner
+                            if root.setup-error != "" : Rectangle {
+                                border-radius: Theme.radius-sm;
+                                background: #FF6B7A18;
+                                border-width: 1px;
+                                border-color: #FF6B7A55;
+                                HorizontalLayout {
+                                    padding: 10px;
+                                    spacing: 8px;
+                                    alignment: center;
+                                    Icon {
+                                        source: @image-url("../icons/shield.svg");
+                                        icon-size: 15px;
+                                        tint: Theme.danger;
+                                    }
+                                    Text {
+                                        text: root.setup-error;
+                                        font-size: Theme.font-xs;
+                                        color: Theme.danger;
+                                        wrap: word-wrap;
+                                        horizontal-stretch: 1;
+                                    }
+                                }
+                            }
+
+                            // Footer
+                            if root.current-step == 0 : PeacockButton {
+                                label: root.cta;
+                                primary: true;
+                                clicked => { root.current-step = 1; }
+                            }
+                            if root.current-step > 0 : HorizontalLayout {
+                                spacing: 10px;
+                                alignment: space-between;
+
+                                PeacockButton {
+                                    label: "Back";
+                                    ghost: true;
+                                    clicked => {
+                                        root.setup-error = "";
+                                        root.current-step = root.current-step - 1;
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    if root.current-step == 2 : PeacockButton {
+                                        label: "Skip";
+                                        ghost: true;
+                                        clicked => {
+                                            root.setup-error = "";
+                                            root.duress = "";
+                                            root.duress-confirm = "";
+                                            root.current-step = 3;
+                                        }
+                                    }
+                                    PeacockButton {
+                                        label: root.cta;
+                                        primary: true;
+                                        enabled: root.can-advance;
+                                        clicked => {
+                                            if root.current-step == 4 {
+                                                root.complete(root.primary, root.duress, root.vault, root.name-input, root.birthdate-input);
+                                            } else {
+                                                root.setup-error = "";
+                                                root.current-step = root.current-step + 1;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Single-column layout for phones and portrait tablets.
+            if !root.wide : VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: 16px;
+
+                // Compact progress dots
+                HorizontalLayout {
+                    spacing: 6px;
+                    alignment: start;
+                    for s in 4 : Rectangle {
+                        height: 3px;
+                        horizontal-stretch: 1;
+                        border-radius: 2px;
+                        background: root.current-step > s ? Theme.accent-primary
+                            : (root.current-step == s ? Theme.accent-secondary : Theme.border);
+                        opacity: root.current-step >= s ? 1.0 : 0.55;
+                    }
+                }
+
+                Text {
+                    text: root.eyebrow;
+                    font-size: 10px;
+                    font-weight: 700;
+                    letter-spacing: 2.2px;
+                    color: Theme.accent-primary;
+                }
+
+                Text {
+                    text: root.headline;
+                    font-family: Theme.font-serif;
+                    font-size: root.phone ? 34px : 42px;
+                    font-weight: 600;
+                    color: Theme.text-primary;
+                    wrap: word-wrap;
+                }
+
+                Text {
+                    text: root.body;
+                    font-size: Theme.font-sm;
+                    color: Theme.text-secondary;
+                    wrap: word-wrap;
+                }
+
+                PeacockCard {
+                    elevated: true;
+                    gold-trim: root.current-step == 0;
+
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 16px;
+                        opacity: root.panel-opacity;
+
+                        StepPanel {
+                            step: root.current-step;
+                            primary <=> root.primary;
+                            primary-confirm <=> root.primary-confirm;
+                            duress <=> root.duress;
+                            duress-confirm <=> root.duress-confirm;
+                            vault <=> root.vault;
+                            vault-confirm <=> root.vault-confirm;
+                            name-input <=> root.name-input;
+                            birthdate-input <=> root.birthdate-input;
+                            strength: root.strength;
+                            duress-strength: root.duress-strength;
+                            vault-strength: root.vault-strength;
+                            strength-hint: root.strength-hint;
+                            setup-error: root.setup-error;
+                            assess(code) => { root.assess(code); }
+                            assess-duress(code) => { root.assess-duress(code); }
+                            assess-vault(code) => { root.assess-vault(code); }
+                        }
+
+                        if root.setup-error != "" : Rectangle {
+                            border-radius: Theme.radius-sm;
+                            background: #FF6B7A18;
+                            border-width: 1px;
+                            border-color: #FF6B7A55;
+                            HorizontalLayout {
+                                padding: 10px;
+                                spacing: 8px;
+                                alignment: center;
+                                Icon {
+                                    source: @image-url("../icons/shield.svg");
+                                    icon-size: 15px;
+                                    tint: Theme.danger;
+                                }
+                                Text {
+                                    text: root.setup-error;
+                                    font-size: Theme.font-xs;
+                                    color: Theme.danger;
+                                    wrap: word-wrap;
+                                    horizontal-stretch: 1;
+                                }
+                            }
+                        }
+
+                        if root.current-step == 0 : PeacockButton {
+                            label: root.cta;
+                            primary: true;
+                            clicked => { root.current-step = 1; }
+                        }
+                        if root.current-step > 0 : HorizontalLayout {
+                            spacing: 8px;
+                            alignment: space-between;
+                            PeacockButton {
+                                label: "Back";
+                                ghost: true;
+                                clicked => {
+                                    root.setup-error = "";
+                                    root.current-step = root.current-step - 1;
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                if root.current-step == 2 : PeacockButton {
+                                    label: "Skip";
+                                    ghost: true;
+                                    clicked => {
+                                        root.setup-error = "";
+                                        root.duress = "";
+                                        root.duress-confirm = "";
+                                        root.current-step = 3;
+                                    }
+                                }
+                                PeacockButton {
+                                    label: root.cta;
+                                    primary: true;
+                                    enabled: root.can-advance;
+                                    clicked => {
+                                        if root.current-step == 4 {
+                                            root.complete(root.primary, root.duress, root.vault, root.name-input, root.birthdate-input);
+                                        } else {
+                                            root.setup-error = "";
+                                            root.current-step = root.current-step + 1;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Text {
+                text: "No account. No cloud. No telemetry. Lose the passcodes and the data stays sealed — there is no reset.";
+                font-size: Theme.font-2xs;
+                color: Theme.text-muted;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+    }
+}
+

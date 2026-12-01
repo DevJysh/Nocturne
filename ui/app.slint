@@ -1,0 +1,810 @@
+import { Theme } from "theme.slint";
+import {
+    EventCountdownItem, TarotCardSummary, TarotCardDetail, BirthCardInfo,
+    SpreadCardSlot, DiaryEntryItem, NoteItem, PersonItem, PersonDraft,
+    PersonNoteItem, PersonPhotoItem, PersonFieldItem, InteractionItem,
+    GroupItem, GraphNodeItem, GraphEdgeItem, VoiceNoteItem, SuggestionItem, QuizQuestionItem
+} from "models.slint";
+import { MoonlitBackdrop } from "components/butterfly_particles.slint";
+import { FeatherEyeEmblem } from "components/feather_eye.slint";
+import { PeacockFanMenu } from "components/peacock_fan.slint";
+import { PeacockButton, PeacockCard, Icon, IconButton } from "components/common_controls.slint";
+import { OnboardingScreen } from "screens/onboarding_screen.slint";
+import { LockScreen } from "screens/lock_screen.slint";
+import { HomeScreen } from "screens/home_screen.slint";
+import { TarotScreen } from "screens/tarot_screen.slint";
+import { DiaryNotesScreen } from "screens/diary_notes_screen.slint";
+import { PeopleScreen } from "screens/people_screen.slint";
+import { VoiceScreen, VaultScreen, SettingsScreen } from "screens/voice_vault_settings_screen.slint";
+
+export {
+    Theme,
+    EventCountdownItem, TarotCardSummary, TarotCardDetail, BirthCardInfo,
+    SpreadCardSlot, DiaryEntryItem, NoteItem, PersonItem, PersonDraft,
+    PersonNoteItem, PersonPhotoItem, PersonFieldItem, InteractionItem,
+    GroupItem, GraphNodeItem, GraphEdgeItem, VoiceNoteItem, SuggestionItem, QuizQuestionItem
+}
+
+// Root Nocturne window — tablet-first "Peacock Atelier" shell.
+export component NocturneApp inherits Window {
+    title: "Nocturne";
+    preferred-width: 1280px;
+    preferred-height: 840px;
+    min-width: 380px;
+    min-height: 620px;
+    background: Theme.bg;
+    default-font-family: Theme.font-ui;
+    default-font-size: Theme.font-sm;
+
+    property <bool> layout-is-phone: self.width < 620px;
+    property <bool> layout-is-tablet-portrait: self.width >= 620px && self.width < 1000px;
+    property <bool> layout-is-tablet-landscape: self.width >= 1000px;
+
+    // Respect the Android status bar / notch so the top chrome stays tappable.
+    property <length> top-inset: self.safe-area-insets.top > 0px ? self.safe-area-insets.top : 24px;
+
+    changed layout-is-phone => { Theme.is-phone = layout-is-phone; }
+    changed layout-is-tablet-portrait => { Theme.is-tablet-portrait = layout-is-tablet-portrait; }
+    changed layout-is-tablet-landscape => { Theme.is-tablet-landscape = layout-is-tablet-landscape; }
+
+    init => {
+        Theme.is-phone = self.width < 620px;
+        Theme.is-tablet-portrait = self.width >= 620px && self.width < 1000px;
+        Theme.is-tablet-landscape = self.width >= 1000px;
+    }
+
+    // App lock & session state
+    in-out property <bool> is-locked: true;
+    in-out property <bool> onboarded: false;
+    in-out property <int> setup-strength: 0;
+    in-out property <int> setup-duress-strength: 0;
+    in-out property <int> setup-vault-strength: 0;
+    in-out property <string> setup-hint: "At least 4 characters";
+    in-out property <string> setup-error: "";
+    in-out property <bool> is-decoy-session: false;
+    in-out property <string> active-route: "home";
+    in-out property <string> lock-status: "Enter your passcode to step inside";
+    in-out property <string> lock-error: "";
+    in-out property <int> failed-attempts: 0;
+    in-out property <bool> biometric-available: true;
+    in-out property <bool> camouflage-mode: false;
+
+    // Toast & Call modal
+    in-out property <string> toast-message: "";
+    in-out property <bool> show-call-modal: false;
+
+    // Home state
+    in-out property <string> greeting: "Good evening.";
+    in-out property <string> birth-arcana-title: "The Star & Strength (17 / 8)";
+    in-out property <string> card-of-day-name: "The Star";
+    in-out property <string> card-of-day-summary: "Quiet clarity after a long season.";
+    in-out property <image> card-of-day-image;
+    in-out property <string> daily-prompt: "What small habit gave you calm today?";
+    in-out property <int> diary-streak: 0;
+    in-out property <[EventCountdownItem]> next-events: [];
+    in-out property <[SuggestionItem]> suggestions: [];
+
+    // Tarot state
+    in-out property <int> tarot-subtab: 0;
+    in-out property <[TarotCardSummary]> tarot-cards: [];
+    in-out property <TarotCardDetail> selected-tarot-card;
+    in-out property <[SpreadCardSlot]> drawn-spread: [];
+    in-out property <int> cards-met-count: 0;
+    in-out property <QuizQuestionItem> current-quiz;
+    in-out property <BirthCardInfo> user-birth-info;
+    in-out property <BirthCardInfo> calc-birth-info;
+    in-out property <string> compat-summary: "";
+
+    // Diary & Notes state
+    in-out property <int> diary-subtab: 0;
+    in-out property <[DiaryEntryItem]> diary-entries: [];
+    in-out property <string> this-day-last-year: "No entry on this day last year yet.";
+    in-out property <[NoteItem]> notes: [];
+
+    // People & Graph state
+    in-out property <int> people-subtab: 0;
+    in-out property <[PersonItem]> people: [];
+    in-out property <PersonItem> selected-person;
+    in-out property <[PersonNoteItem]> person-notes: [];
+    in-out property <[PersonPhotoItem]> person-photos: [];
+    in-out property <[PersonFieldItem]> person-fields: [];
+    in-out property <[InteractionItem]> person-interactions: [];
+    in-out property <[GroupItem]> groups: [];
+    in-out property <[EventCountdownItem]> all-countdowns: [];
+    in-out property <[GraphNodeItem]> graph-nodes: [];
+    in-out property <[GraphEdgeItem]> graph-edges: [];
+
+    // Voice & Vault & Settings state
+    in-out property <[VoiceNoteItem]> voice-notes: [];
+    in-out property <bool> is-recording: false;
+    in-out property <bool> vault-unlocked: false;
+    in-out property <[string]> vault-items: [];
+    in-out property <string> user-birthdate: "1996-05-14";
+    in-out property <string> user-name: "";
+    in-out property <string> user-bio: "";
+    in-out property <image> user-avatar;
+    in-out property <bool> user-has-avatar: false;
+    in-out property <string> weekly-report-text: "";
+    in-out property <int> intruder-log-count: 0;
+    in-out property <string> backup-status: "";
+
+    // Callbacks wired to Rust controller
+    callback onboarding-assess(string);
+    callback onboarding-assess-duress(string);
+    callback onboarding-assess-vault(string);
+    callback complete-onboarding(string, string, string, string, string);
+    callback biometric-unlock-requested();
+    callback pin-submitted(string);
+    callback lock-now();
+    callback tarot-search-changed(string);
+    callback tarot-filter-changed(string, string, bool);
+    callback tarot-select-card(string);
+    callback tarot-toggle-favorite(string);
+    callback tarot-prev-card();
+    callback tarot-next-card();
+    callback tarot-draw-spread(string);
+    callback tarot-save-reading(string, bool);
+    callback tarot-next-quiz();
+    callback tarot-calculate-birth(string);
+    callback tarot-calculate-compat(string, string);
+    callback tarot-toggle-numbering(bool);
+
+    callback diary-search-changed(string);
+    callback save-diary-entry(string, string, int, string, string);
+    callback apply-diary-template(string);
+    callback select-diary-entry(string);
+    callback note-search-changed(string);
+    callback save-note(string, string, string);
+    callback select-note(string);
+    callback attach-photo-requested();
+
+    callback people-search-changed(string);
+    callback people-filter-changed(string);
+    callback select-person(string);
+    callback add-person(string, string, string);
+    callback save-person(PersonDraft);
+    callback log-interaction(string, string);
+    callback delete-person(string);
+    callback add-person-note(string, string);
+    callback delete-person-note(string, string);
+    callback add-person-field(string, string, string);
+    callback delete-person-field(string, int);
+    callback pick-person-photo(string);
+    callback pick-person-avatar(string);
+    callback remove-person-photo(string, string);
+    callback save-profile(string, string, string);
+    callback pick-profile-avatar();
+
+    callback toggle-record();
+    callback save-voice-diary(string);
+    callback seal-time-capsule(string, string);
+    callback play-voice-note(string);
+
+    callback unlock-vault(string);
+    callback lock-vault();
+    callback add-vault-item(string);
+
+    callback theme-changed(int);
+    callback birthdate-saved(string);
+    callback export-encrypted-backup(string);
+    callback export-markdown();
+    callback refresh-weekly-report();
+    callback suggestion-action(int);
+
+    // Route fade transition
+    property <float> content-opacity: 1;
+    property <bool> route-settling: false;
+    animate content-opacity { duration: Theme.anim-normal; easing: ease-out; }
+    changed active-route => {
+        if !Theme.reduce-motion {
+            content-opacity = 0;
+            route-settling = true;
+        }
+    }
+    Timer {
+        interval: 70ms;
+        running: root.route-settling;
+        triggered => {
+            root.route-settling = false;
+            root.content-opacity = 1;
+        }
+    }
+
+    FocusScope {
+        width: parent.width;
+        height: parent.height;
+        key-pressed(ev) => {
+            if root.onboarded && !root.is-locked && ev.modifiers.control {
+                if ev.text == "n" || ev.text == "N" {
+                    root.active-route = "diary";
+                    root.diary-subtab = 0;
+                    return accept;
+                }
+                if ev.text == "f" || ev.text == "F" {
+                    root.active-route = "notes";
+                    root.diary-subtab = 1;
+                    return accept;
+                }
+                if ev.text == "l" || ev.text == "L" {
+                    root.lock-now();
+                    return accept;
+                }
+            }
+            reject
+        }
+
+        // ── FIRST RUN ────────────────────────────────────────────────────────
+        if !root.onboarded : OnboardingScreen {
+            width: parent.width;
+            height: parent.height;
+            strength: root.setup-strength;
+            duress-strength: root.setup-duress-strength;
+            vault-strength: root.setup-vault-strength;
+            strength-hint: root.setup-hint;
+            setup-error: root.setup-error;
+            assess(code) => { root.onboarding-assess(code); }
+            assess-duress(code) => { root.onboarding-assess-duress(code); }
+            assess-vault(code) => { root.onboarding-assess-vault(code); }
+            complete(primary, duress, vault, name, birthdate) => {
+                root.complete-onboarding(primary, duress, vault, name, birthdate);
+            }
+        }
+
+        // ── LOCKED ───────────────────────────────────────────────────────────
+        if root.onboarded && root.is-locked : LockScreen {
+            width: parent.width;
+            height: parent.height;
+            status-message: root.lock-status;
+            user-name: root.user-name;
+            error-message: root.lock-error;
+            failed-attempts: root.failed-attempts;
+            biometric-available: root.biometric-available;
+            camouflage-mode: root.camouflage-mode;
+            biometric-unlock-requested => { root.biometric-unlock-requested(); }
+            pin-submitted(pin) => { root.pin-submitted(pin); }
+            toggle-camouflage => {
+                root.camouflage-mode = !root.camouflage-mode;
+                Theme.mode = root.camouflage-mode ? 1 : 0;
+            }
+        }
+
+        // ── UNLOCKED SHELL ───────────────────────────────────────────────────
+        if root.onboarded && !root.is-locked : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: transparent;
+
+            MoonlitBackdrop {
+                width: parent.width;
+                height: parent.height;
+                show-butterflies: root.active-route == "home";
+            }
+
+            // PHONE TOP BAR — keeps brand, vault and lock reachable on handsets.
+            if Theme.is-phone : Rectangle {
+                y: root.top-inset;
+                width: parent.width;
+                height: 44px;
+                background: @linear-gradient(180deg, #041018F2 0%, #041018B8 100%);
+
+                Rectangle {
+                    y: parent.height - 1px;
+                    width: parent.width;
+                    height: 1px;
+                    background: Theme.border;
+                    opacity: 0.8;
+                }
+
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 6px;
+                    alignment: space-between;
+
+                    HorizontalLayout {
+                        spacing: 8px;
+                        FeatherEyeEmblem { size: 22px; lit: true; pulsing: true; y: (parent.height - self.height) / 2; }
+                        Text {
+                            text: "NOCTURNE";
+                            font-size: 9px;
+                            font-weight: 700;
+                            letter-spacing: 2.6px;
+                            color: Theme.accent-primary;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 2px;
+                        IconButton {
+                            icon: @image-url("icons/shield.svg");
+                            button-size: 38px;
+                            glyph-size: 17px;
+                            a11y-label: "Hidden vault";
+                            selected: root.active-route == "vault";
+                            clicked => { root.active-route = "vault"; }
+                        }
+                        IconButton {
+                            icon: @image-url("icons/lock.svg");
+                            button-size: 38px;
+                            glyph-size: 17px;
+                            a11y-label: "Lock atelier";
+                            clicked => { root.lock-now(); }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                y: Theme.is-phone ? root.top-inset + 44px : root.top-inset;
+                width: parent.width;
+                height: parent.height - (Theme.is-phone ? root.top-inset + 44px : root.top-inset);
+                spacing: 0;
+
+                // LEFT RAIL (tablet)
+                if !Theme.is-phone : Rectangle {
+                    width: Theme.is-tablet-landscape ? 238px : 88px;
+                    background: @linear-gradient(180deg, #041018 0%, #061826 55%, #040A12 100%);
+                    border-width: 0px;
+                    border-color: Theme.border;
+
+                    // right hairline
+                    Rectangle {
+                        x: parent.width - 1px;
+                        y: 0;
+                        width: 1px;
+                        height: parent.height;
+                        background: Theme.border;
+                        opacity: 0.9;
+                    }
+
+                    VerticalLayout {
+                        padding: Theme.is-tablet-landscape ? 20px : 12px;
+                        spacing: 6px;
+                        alignment: space-between;
+
+                        VerticalLayout {
+                            spacing: 6px;
+
+                            // Brand
+                            HorizontalLayout {
+                                height: 56px;
+                                spacing: 12px;
+                                alignment: Theme.is-tablet-landscape ? start : center;
+                                padding-left: Theme.is-tablet-landscape ? 4px : 0px;
+
+                                FeatherEyeEmblem { size: 38px; lit: true; pulsing: true; }
+                                if Theme.is-tablet-landscape : VerticalLayout {
+                                    alignment: center;
+                                    spacing: 0px;
+                                    Text {
+                                        text: "Nocturne";
+                                        font-family: Theme.font-serif;
+                                        font-size: 26px;
+                                        font-weight: 600;
+                                        letter-spacing: 0.4px;
+                                        color: Theme.text-primary;
+                                    }
+                                    Text {
+                                        text: "HOLOGRAPHIC ARCHIVE";
+                                        font-size: 8px;
+                                        font-weight: 600;
+                                        letter-spacing: 2.4px;
+                                        color: Theme.accent-secondary;
+                                    }
+                                }
+                            }
+
+                            Rectangle { height: 12px; background: transparent; }
+
+                            for nav in [
+                                { id: "home", label: "Home", icon: @image-url("icons/home.svg") },
+                                { id: "diary", label: "Diary & Notes", icon: @image-url("icons/book-open.svg") },
+                                { id: "people", label: "People & Web", icon: @image-url("icons/users.svg") },
+                                { id: "tarot", label: "Tarot Library", icon: @image-url("icons/layout-grid.svg") },
+                                { id: "voice", label: "Voice Notes", icon: @image-url("icons/audio-lines.svg") },
+                                { id: "vault", label: "Vault", icon: @image-url("icons/shield.svg") },
+                                { id: "settings", label: "Settings", icon: @image-url("icons/settings.svg") },
+                            ] : Rectangle {
+                                height: 46px;
+                                border-radius: Theme.radius-md;
+                                background: root.active-route == nav.id ? Theme.surface-elevated : (nav-ta.pressed ? Theme.surface : transparent);
+                                border-width: root.active-route == nav.id ? 1px : 0px;
+                                border-color: Theme.border;
+
+                                accessible-role: button;
+                                accessible-label: nav.label;
+
+                                if root.active-route == nav.id : Rectangle {
+                                    x: 0;
+                                    y: (parent.height - 22px) / 2;
+                                    width: 3px;
+                                    height: 22px;
+                                    border-radius: 2px;
+                                    background: Theme.accent-secondary;
+                                }
+
+                                HorizontalLayout {
+                                    padding-left: Theme.is-tablet-landscape ? 14px : 0px;
+                                    padding-right: Theme.is-tablet-landscape ? 12px : 0px;
+                                    spacing: 12px;
+                                    alignment: Theme.is-tablet-landscape ? start : center;
+
+                                    Icon {
+                                        source: nav.icon;
+                                        icon-size: 19px;
+                                        tint: root.active-route == nav.id ? Theme.accent-primary : Theme.text-secondary;
+                                    }
+                                    if Theme.is-tablet-landscape : Text {
+                                        text: nav.label;
+                                        font-size: Theme.font-sm;
+                                        font-weight: root.active-route == nav.id ? 600 : 500;
+                                        color: root.active-route == nav.id ? Theme.text-primary : Theme.text-secondary;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                    }
+                                }
+
+                                nav-ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.active-route = nav.id; }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            spacing: 10px;
+
+                            if Theme.is-tablet-landscape : Rectangle {
+                                height: 1px;
+                                background: Theme.border;
+                                opacity: 0.8;
+                            }
+
+                            if Theme.is-tablet-landscape : PeacockButton {
+                label: "Lock Atelier";
+                                ghost: true;
+                                clicked => { root.lock-now(); }
+                            }
+                            if !Theme.is-tablet-landscape : IconButton {
+                                icon: @image-url("icons/lock.svg");
+                                a11y-label: "Lock";
+                                clicked => { root.lock-now(); }
+                            }
+                        }
+                    }
+                }
+
+                // MAIN CONTENT
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: transparent;
+
+                    Rectangle {
+                        width: parent.width;
+                        height: parent.height;
+                        opacity: root.content-opacity;
+
+                        // HUD corner brackets
+                        for corner in 4 : Rectangle {
+                            property <bool> right: corner == 1 || corner == 3;
+                            property <bool> bottom: corner >= 2;
+                            x: right ? parent.width - 26px : 14px;
+                            y: bottom ? parent.height - 26px : 14px;
+                            width: 26px;
+                            height: 26px;
+                            background: transparent;
+                            border-width: 1px;
+                            border-color: Theme.accent-secondary;
+                            opacity: 0.28;
+                        }
+
+                        if root.active-route == "home" : HomeScreen {
+                            width: parent.width;
+                            height: parent.height;
+                            birth-arcana-title: root.birth-arcana-title;
+                            card-of-day-name: root.card-of-day-name;
+                            card-of-day-summary: root.card-of-day-summary;
+                            card-of-day-image: root.card-of-day-image;
+                            daily-prompt: root.daily-prompt;
+                            diary-streak: root.diary-streak;
+                            next-events: root.next-events;
+                            suggestions: root.suggestions;
+                            greeting: root.greeting;
+                            is-decoy-session: root.is-decoy-session;
+                            navigate(dest) => {
+                                if dest == "notes" {
+                                    root.active-route = "diary";
+                                    root.diary-subtab = 1;
+                                } else {
+                                    root.active-route = dest;
+                                }
+                            }
+                            open-search => {
+                                root.active-route = "diary";
+                                root.diary-subtab = 1;
+                            }
+                            quick-new-entry => {
+                                root.active-route = "diary";
+                                root.diary-subtab = 0;
+                            }
+                            lock-now => { root.lock-now(); }
+                            open-card-of-day => {
+                                root.active-route = "tarot";
+                                root.tarot-subtab = 0;
+                            }
+                            open-birth-arcana => {
+                                root.active-route = "tarot";
+                                root.tarot-subtab = 3;
+                            }
+                            suggestion-action(idx) => { root.suggestion-action(idx); }
+                        }
+
+                        if root.active-route == "tarot" : TarotScreen {
+                            width: parent.width;
+                            height: parent.height;
+                            active-subtab <=> root.tarot-subtab;
+                            cards: root.tarot-cards;
+                            selected-card: root.selected-tarot-card;
+                            drawn-spread: root.drawn-spread;
+                            cards-met-count: root.cards-met-count;
+                            current-quiz: root.current-quiz;
+                            user-birth-info: root.user-birth-info;
+                            calc-birth-info: root.calc-birth-info;
+                            compat-summary: root.compat-summary;
+                            search-changed(q) => { root.tarot-search-changed(q); }
+                            filter-changed(s, e, fav) => { root.tarot-filter-changed(s, e, fav); }
+                            select-card(id) => { root.tarot-select-card(id); }
+                            toggle-favorite(id) => { root.tarot-toggle-favorite(id); }
+                            prev-card => { root.tarot-prev-card(); }
+                            next-card => { root.tarot-next-card(); }
+                            draw-spread(sp) => { root.tarot-draw-spread(sp); }
+                            save-reading(notes, rt) => { root.tarot-save-reading(notes, rt); }
+                            next-quiz => { root.tarot-next-quiz(); }
+                            calculate-birth-date(d) => { root.tarot-calculate-birth(d); }
+                            calculate-compatibility(a, b) => { root.tarot-calculate-compat(a, b); }
+                            toggle-deck-numbering(sw) => { root.tarot-toggle-numbering(sw); }
+                        }
+
+                        if root.active-route == "diary" || root.active-route == "notes" : DiaryNotesScreen {
+                            width: parent.width;
+                            height: parent.height;
+                            active-subtab <=> root.diary-subtab;
+                            entries: root.diary-entries;
+                            prompt-of-day: root.daily-prompt;
+                            this-day-last-year: root.this-day-last-year;
+                            streak-days: root.diary-streak;
+                            notes: root.notes;
+                            diary-search-changed(q) => { root.diary-search-changed(q); }
+                            save-diary-entry(t, b, m, w, tags) => { root.save-diary-entry(t, b, m, w, tags); }
+                            apply-diary-template(tpl) => { root.apply-diary-template(tpl); }
+                            select-diary-entry(id) => { root.select-diary-entry(id); }
+                            note-search-changed(q) => { root.note-search-changed(q); }
+                            save-note(t, b, f) => { root.save-note(t, b, f); }
+                            select-note(id) => { root.select-note(id); }
+                            attach-photo-requested => { root.attach-photo-requested(); }
+                        }
+
+                        if root.active-route == "people" : PeopleScreen {
+                            width: parent.width;
+                            height: parent.height;
+                            active-subtab <=> root.people-subtab;
+                            people: root.people;
+                            selected-person: root.selected-person;
+                            person-notes: root.person-notes;
+                            person-photos: root.person-photos;
+                            person-fields: root.person-fields;
+                            person-interactions: root.person-interactions;
+                            groups: root.groups;
+                            countdowns: root.all-countdowns;
+                            graph-nodes: root.graph-nodes;
+                            graph-edges: root.graph-edges;
+                            search-changed(q) => { root.people-search-changed(q); }
+                            filter-changed(c) => { root.people-filter-changed(c); }
+                            select-person(id) => { root.select-person(id); }
+                            save-person(d) => { root.save-person(d); }
+                            log-interaction(id, kind) => { root.log-interaction(id, kind); }
+                            delete-person(id) => { root.delete-person(id); }
+                            add-person-note(id, body) => { root.add-person-note(id, body); }
+                            delete-person-note(id, note) => { root.delete-person-note(id, note); }
+                            add-person-field(id, label, value) => { root.add-person-field(id, label, value); }
+                            delete-person-field(id, idx) => { root.delete-person-field(id, idx); }
+                            pick-person-photo(id) => { root.pick-person-photo(id); }
+                            pick-person-avatar(id) => { root.pick-person-avatar(id); }
+                            remove-person-photo(id, name) => { root.remove-person-photo(id, name); }
+                            open-person-arcana(id) => {
+                                root.active-route = "tarot";
+                                root.tarot-subtab = 3;
+                            }
+                            graph-node-clicked(id) => {
+                                root.select-person(id);
+                                root.people-subtab = 0;
+                            }
+                        }
+
+                        if root.active-route == "voice" : VoiceScreen {
+                            width: parent.width;
+                            height: parent.height;
+                            voice-notes: root.voice-notes;
+                            is-recording <=> root.is-recording;
+                            toggle-record => { root.toggle-record(); }
+                            save-voice-diary(txt) => { root.save-voice-diary(txt); }
+                            seal-time-capsule(t, d) => { root.seal-time-capsule(t, d); }
+                            play-voice-note(id) => { root.play-voice-note(id); }
+                        }
+
+                        if root.active-route == "vault" : VaultScreen {
+                            width: parent.width;
+                            height: parent.height;
+                            vault-unlocked: root.vault-unlocked;
+                            vault-items: root.vault-items;
+                            unlock-vault(pin) => { root.unlock-vault(pin); }
+                            lock-vault => { root.lock-vault(); }
+                            add-vault-item(txt) => { root.add-vault-item(txt); }
+                        }
+
+                        if root.active-route == "settings" : SettingsScreen {
+                            width: parent.width;
+                            height: parent.height;
+                            user-birthdate <=> root.user-birthdate;
+                            user-name <=> root.user-name;
+                            user-bio <=> root.user-bio;
+                            user-avatar: root.user-avatar;
+                            user-has-avatar: root.user-has-avatar;
+                            weekly-report-text: root.weekly-report-text;
+                            intruder-log-count: root.intruder-log-count;
+                            backup-status: root.backup-status;
+                            theme-changed(m) => { root.theme-changed(m); }
+                            birthdate-saved(d) => { root.birthdate-saved(d); }
+                            save-profile(n, b, d) => { root.save-profile(n, b, d); }
+                            pick-profile-avatar => { root.pick-profile-avatar(); }
+                            export-encrypted-backup(pw) => { root.export-encrypted-backup(pw); }
+                            export-markdown => { root.export-markdown(); }
+                            refresh-weekly-report => { root.refresh-weekly-report(); }
+                            lock-now => { root.lock-now(); }
+                        }
+                    }
+                }
+            }
+
+            // PHONE BOTTOM BAR
+            if Theme.is-phone : Rectangle {
+                y: parent.height - 66px;
+                width: parent.width;
+                height: 66px;
+                background: #040A10EE;
+                border-width: 1px;
+                border-color: Theme.border;
+
+                HorizontalLayout {
+                    padding: 6px;
+                    spacing: 2px;
+                    for nav in [
+                        { id: "home", icon: @image-url("icons/home.svg") },
+                        { id: "diary", icon: @image-url("icons/book-open.svg") },
+                        { id: "people", icon: @image-url("icons/users.svg") },
+                        { id: "tarot", icon: @image-url("icons/layout-grid.svg") },
+                        { id: "voice", icon: @image-url("icons/audio-lines.svg") },
+                        { id: "settings", icon: @image-url("icons/settings.svg") },
+                    ] : Rectangle {
+                        horizontal-stretch: 1;
+                        border-radius: Theme.radius-md;
+                        background: root.active-route == nav.id ? Theme.surface-elevated : transparent;
+                        Icon {
+                            source: nav.icon;
+                            icon-size: 21px;
+                            tint: root.active-route == nav.id ? Theme.accent-primary : Theme.text-secondary;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.active-route = nav.id; }
+                        }
+                    }
+                }
+            }
+
+            // Quick-action fan
+            PeacockFanMenu {
+                x: parent.width - self.width - 18px;
+                y: parent.height - self.height - (Theme.is-phone ? 84px : 22px);
+                quick-new-entry => {
+                    root.active-route = "diary";
+                    root.diary-subtab = 0;
+                }
+                quick-record-voice => { root.active-route = "voice"; }
+                quick-draw-card => {
+                    root.active-route = "tarot";
+                    root.tarot-subtab = 1;
+                }
+                quick-new-note => {
+                    root.active-route = "diary";
+                    root.diary-subtab = 1;
+                }
+            }
+
+            // Toast
+            if root.toast-message != "" : Rectangle {
+                x: (parent.width - min(460px, parent.width - 32px)) / 2;
+                y: Theme.is-phone ? root.top-inset + 52px : root.top-inset + 20px;
+                width: min(460px, parent.width - 32px);
+                height: 46px;
+                border-radius: Theme.radius-pill;
+                background: Theme.surface-elevated;
+                border-width: 1px;
+                border-color: Theme.accent-secondary;
+                drop-shadow-color: #00000080;
+                drop-shadow-blur: 24px;
+                drop-shadow-offset-y: 8px;
+
+                HorizontalLayout {
+                    padding-left: 18px;
+                    padding-right: 12px;
+                    alignment: space-between;
+                    Text {
+                        text: root.toast-message;
+                        font-size: Theme.font-xs;
+                        font-weight: 500;
+                        color: Theme.text-primary;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                    IconButton {
+                        icon: @image-url("icons/x.svg");
+                        button-size: 30px;
+                        glyph-size: 15px;
+                        tint: Theme.text-muted;
+                        a11y-label: "Dismiss";
+                        clicked => { root.toast-message = ""; }
+                    }
+                }
+            }
+
+            // Call placeholder modal
+            if root.show-call-modal : Rectangle {
+                width: parent.width;
+                height: parent.height;
+                background: Theme.scrim;
+
+                TouchArea { clicked => { root.show-call-modal = false; } }
+
+                PeacockCard {
+                    x: (parent.width - min(380px, parent.width - 40px)) / 2;
+                    y: (parent.height - 236px) / 2;
+                    width: min(380px, parent.width - 40px);
+                    height: 236px;
+                    gold-trim: true;
+                    elevated: true;
+
+                    VerticalLayout {
+                        padding: 24px;
+                        alignment: center;
+                        spacing: 12px;
+
+                        FeatherEyeEmblem { size: 44px; lit: true; }
+                        Text {
+                            text: "Call — Coming Soon";
+                            font-family: Theme.font-display;
+                            font-size: Theme.font-xl;
+                            font-weight: 600;
+                            color: Theme.accent-secondary;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: "Nocturne is strictly offline with zero network or telephony permissions. The Call ring is a visual placeholder only.";
+                            font-size: Theme.font-xs;
+                            color: Theme.text-secondary;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                        PeacockButton {
+                            label: "Close";
+                            primary: true;
+                            clicked => { root.show-call-modal = false; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

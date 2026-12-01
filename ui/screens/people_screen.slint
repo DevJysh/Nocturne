@@ -1,0 +1,1241 @@
+import { Theme } from "../theme.slint";
+import {
+    PersonItem, PersonDraft, PersonNoteItem, PersonPhotoItem, PersonFieldItem,
+    InteractionItem, GroupItem, EventCountdownItem, GraphNodeItem, GraphEdgeItem
+} from "../models.slint";
+import { FeatherEyeAvatar, FeatherEyeEmblem, FeatherEyeDivider } from "../components/feather_eye.slint";
+import { CountdownRing } from "../components/countdown_ring.slint";
+import {
+    PeacockButton, PeacockChip, PeacockInput, PeacockCard, Icon, IconButton,
+    SectionHeader, EmptyStateView
+} from "../components/common_controls.slint";
+
+// ── Person list card ─────────────────────────────────────────────────────────
+component PersonCard inherits PeacockCard {
+    in property <PersonItem> person;
+    in property <bool> selected: false;
+    callback clicked();
+    callback remove-clicked();
+
+    highlighted: selected;
+    min-height: 96px;
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    HorizontalLayout {
+        padding: 14px;
+        spacing: 12px;
+        alignment: center;
+
+        FeatherEyeAvatar {
+            initials: person.nickname != "" ? person.nickname : "P";
+            size: 50px;
+            ring-color: person.circle-idx == 0 ? Theme.accent-secondary : Theme.accent-primary;
+            glow: selected;
+            photo: person.avatar;
+            has-photo: person.has-avatar;
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: person.name;
+                font-size: Theme.font-md;
+                font-weight: 600;
+                color: Theme.text-primary;
+                overflow: elide;
+            }
+            Text {
+                text: person.relationship + " · " + person.circle;
+                font-size: Theme.font-2xs;
+                color: Theme.text-secondary;
+                overflow: elide;
+            }
+            Text {
+                text: person.arcana-label;
+                font-size: Theme.font-2xs;
+                color: Theme.accent-primary;
+                overflow: elide;
+            }
+        }
+
+        VerticalLayout {
+            vertical-stretch: 1;
+            alignment: space-between;
+
+            IconButton {
+                icon: @image-url("../icons/trash-2.svg");
+                button-size: 30px;
+                glyph-size: 15px;
+                tint: Theme.text-muted;
+                a11y-label: "Remove " + person.name;
+                clicked => { root.remove-clicked(); }
+            }
+
+            if person.needs-nudge : Rectangle {
+                height: 20px;
+                border-radius: 10px;
+                background: Theme.accent-plum;
+                HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    Text {
+                        text: person.last-contact-days + "d";
+                        font-size: 9px;
+                        font-weight: 600;
+                        color: Theme.cream;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ── Photo thumbnail with a remove badge ──────────────────────────────────────
+component PhotoTile inherits Rectangle {
+    in property <PersonPhotoItem> photo;
+    in property <string> person-id;
+    callback remove(string);
+
+    height: 84px;
+    border-radius: Theme.radius-sm;
+    background: Theme.surface-muted;
+    border-width: 1px;
+    border-color: Theme.border;
+    clip: true;
+
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: photo.image;
+        image-fit: cover;
+    }
+
+    Rectangle {
+        x: parent.width - 24px;
+        y: 2px;
+        width: 22px;
+        height: 22px;
+        border-radius: 11px;
+        background: #00000099;
+        IconButton {
+            icon: @image-url("../icons/x.svg");
+            button-size: 22px;
+            glyph-size: 12px;
+            tint: Theme.text-primary;
+            a11y-label: "Remove photo";
+            clicked => { root.remove(root.photo.name); }
+        }
+    }
+}
+
+// ── Full investigation profile ───────────────────────────────────────────────
+component PersonProfile inherits PeacockCard {
+    in property <PersonItem> person;
+    in property <[PersonNoteItem]> notes: [];
+    in property <[PersonPhotoItem]> photos: [];
+    in property <[PersonFieldItem]> fields: [];
+    in property <[InteractionItem]> interactions: [];
+    in property <bool> show-back: false;
+
+    callback back();
+    callback edit-person();
+    callback delete-person();
+    callback log-interaction(string);
+    callback add-note(string);
+    callback delete-note(string);
+    callback add-field(string, string);
+    callback delete-field(int);
+    callback pick-photo();
+    callback pick-avatar();
+    callback remove-photo(string);
+
+    in-out property <string> note-draft: "";
+    in-out property <string> field-label: "";
+    in-out property <string> field-value: "";
+    in-out property <bool> show-field-form: false;
+
+    gold-trim: true;
+
+    Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-height: col.preferred-height + 24px;
+
+        col := VerticalLayout {
+            width: parent.width;
+            padding: 20px;
+            spacing: 14px;
+
+            if show-back : PeacockButton {
+                label: "← Back to directory";
+                ghost: true;
+                clicked => { root.back(); }
+            }
+
+            HorizontalLayout {
+                spacing: 14px;
+                alignment: start;
+
+                Rectangle {
+                    width: 68px;
+                    height: 68px;
+                    background: transparent;
+                    FeatherEyeAvatar {
+                        initials: person.nickname != "" ? person.nickname : "P";
+                        size: 68px;
+                        glow: true;
+                        photo: person.avatar;
+                        has-photo: person.has-avatar;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.pick-avatar(); }
+                    }
+                }
+
+                VerticalLayout {
+                    vertical-stretch: 1;
+                    alignment: center;
+                    spacing: 3px;
+                    Text {
+                        text: person.name;
+                        font-family: Theme.font-display;
+                        font-size: Theme.font-2xl;
+                        font-weight: 600;
+                        color: Theme.text-primary;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: person.relationship + " · " + person.circle + " circle";
+                        font-size: Theme.font-2xs;
+                        color: Theme.accent-primary;
+                    }
+                    Text {
+                        text: person.has-avatar ? "Tap portrait to change" : "Tap portrait to add a photo";
+                        font-size: 9px;
+                        color: Theme.text-muted;
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                PeacockButton { label: "Edit profile"; primary: true; clicked => { root.edit-person(); } }
+                PeacockButton { label: "Add photo"; ghost: true; clicked => { root.pick-photo(); } }
+            }
+
+            Rectangle { height: 1px; background: Theme.border; }
+
+            HorizontalLayout {
+                spacing: 8px;
+                for act in ["Called", "Met", "Texted", "Other"] : PeacockButton {
+                    label: act;
+                    ghost: true;
+                    clicked => { root.log-interaction(act); }
+                }
+            }
+
+            Text {
+                text: "Birth arcana · " + person.arcana-label;
+                font-size: Theme.font-xs;
+                color: Theme.accent-secondary;
+                wrap: word-wrap;
+            }
+            Text {
+                text: "Birthday " + person.birthday
+                    + " · " + person.interaction-count + " interactions · "
+                    + person.note-count + " notes";
+                font-size: Theme.font-xs;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+            }
+
+            FeatherEyeDivider { label: "CONTACT & ORIGIN"; }
+
+            if person.phone != "" : Text {
+                text: "Phone · " + person.phone;
+                font-size: Theme.font-xs;
+                color: Theme.text-primary;
+                wrap: word-wrap;
+            }
+            if person.email != "" : Text {
+                text: "Email · " + person.email;
+                font-size: Theme.font-xs;
+                color: Theme.text-primary;
+                wrap: word-wrap;
+            }
+            if person.address != "" : Text {
+                text: "Address · " + person.address;
+                font-size: Theme.font-xs;
+                color: Theme.text-primary;
+                wrap: word-wrap;
+            }
+            if person.socials != "" : Text {
+                text: "Links · " + person.socials;
+                font-size: Theme.font-xs;
+                color: Theme.accent-primary;
+                wrap: word-wrap;
+            }
+            if person.how-met != "" : Text {
+                text: "How we met · " + person.how-met;
+                font-size: Theme.font-xs;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+            }
+            if person.tags-text != "" : Text {
+                text: "Tags · " + person.tags-text;
+                font-size: Theme.font-2xs;
+                color: Theme.accent-secondary;
+                wrap: word-wrap;
+            }
+
+            FeatherEyeDivider { label: "ABOUT"; }
+
+            Text {
+                text: "Likes · " + person.likes;
+                font-size: Theme.font-xs;
+                color: Theme.text-primary;
+                wrap: word-wrap;
+            }
+            Text {
+                text: "Dislikes · " + person.dislikes;
+                font-size: Theme.font-xs;
+                color: Theme.text-secondary;
+                wrap: word-wrap;
+            }
+            Text {
+                text: "Gift ideas · " + person.gift-ideas;
+                font-size: Theme.font-xs;
+                color: Theme.accent-secondary;
+                wrap: word-wrap;
+            }
+
+            PeacockCard {
+                flush: true;
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 4px;
+                    Text {
+                        text: "PRIVATE NOTES";
+                        font-size: 9px;
+                        font-weight: 600;
+                        letter-spacing: 1.6px;
+                        color: Theme.accent-primary;
+                    }
+                    Text {
+                        text: person.private-notes == "" ? "No private notes yet." : person.private-notes;
+                        font-size: Theme.font-xs;
+                        color: Theme.text-primary;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            // ── Photos ───────────────────────────────────────────────────────
+            FeatherEyeDivider { label: "PHOTOS (" + photos.length + ")"; }
+            if photos.length == 0 : Text {
+                text: "No photos attached. Use “Add photo” to attach evidence, mementos, or a portrait.";
+                font-size: Theme.font-2xs;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+            VerticalLayout {
+                spacing: 8px;
+                for prow in (photos.length + 2) / 3 : HorizontalLayout {
+                    spacing: 8px;
+                    for pcol in 3 : Rectangle {
+                        horizontal-stretch: 1;
+                        height: 84px;
+                        background: transparent;
+                        if prow * 3 + pcol < photos.length : PhotoTile {
+                            photo: photos[prow * 3 + pcol];
+                            person-id: root.person.id;
+                            remove(name) => { root.remove-photo(name); }
+                        }
+                    }
+                }
+            }
+
+            // ── Notes ────────────────────────────────────────────────────────
+            FeatherEyeDivider { label: "PERSON NOTES"; }
+            PeacockInput {
+                text <=> root.note-draft;
+                placeholder: "Add a dated note about this person…";
+                multiline: true;
+            }
+            PeacockButton {
+                label: "Add note";
+                primary: true;
+                clicked => {
+                    if root.note-draft != "" {
+                        root.add-note(root.note-draft);
+                        root.note-draft = "";
+                    }
+                }
+            }
+            if notes.length == 0 : Text {
+                text: "No notes yet.";
+                font-size: Theme.font-2xs;
+                color: Theme.text-muted;
+            }
+            for note in notes : PeacockCard {
+                flush: true;
+                HorizontalLayout {
+                    padding: 12px;
+                    spacing: 10px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 3px;
+                        Text {
+                            text: note.date-str;
+                            font-size: 9px;
+                            font-weight: 600;
+                            letter-spacing: 1px;
+                            color: Theme.accent-primary;
+                        }
+                        Text {
+                            text: note.body;
+                            font-size: Theme.font-xs;
+                            color: Theme.text-primary;
+                            wrap: word-wrap;
+                        }
+                    }
+                    IconButton {
+                        icon: @image-url("../icons/trash-2.svg");
+                        button-size: 28px;
+                        glyph-size: 14px;
+                        tint: Theme.text-muted;
+                        a11y-label: "Delete note";
+                        clicked => { root.delete-note(note.id); }
+                    }
+                }
+            }
+
+            // ── Custom fields ────────────────────────────────────────────────
+            FeatherEyeDivider { label: "CUSTOM FIELDS"; }
+            for field in fields : HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 1px;
+                    Text {
+                        text: field.label;
+                        font-size: 9px;
+                        font-weight: 600;
+                        letter-spacing: 1px;
+                        color: Theme.accent-secondary;
+                    }
+                    Text {
+                        text: field.value;
+                        font-size: Theme.font-xs;
+                        color: Theme.text-primary;
+                        wrap: word-wrap;
+                    }
+                }
+                IconButton {
+                    icon: @image-url("../icons/x.svg");
+                    button-size: 24px;
+                    glyph-size: 12px;
+                    tint: Theme.text-muted;
+                    a11y-label: "Delete field";
+                    clicked => { root.delete-field(field.index); }
+                }
+            }
+            if root.show-field-form : VerticalLayout {
+                spacing: 6px;
+                PeacockInput { text <=> root.field-label; placeholder: "Field name (e.g. Employer)"; }
+                PeacockInput { text <=> root.field-value; placeholder: "Value"; }
+                HorizontalLayout {
+                    spacing: 8px;
+                    PeacockButton {
+                        label: "Add field";
+                        primary: true;
+                        clicked => {
+                            if root.field-label != "" || root.field-value != "" {
+                                root.add-field(root.field-label, root.field-value);
+                                root.field-label = "";
+                                root.field-value = "";
+                                root.show-field-form = false;
+                            }
+                        }
+                    }
+                    PeacockButton { label: "Cancel"; ghost: true; clicked => { root.show-field-form = false; } }
+                }
+            }
+            PeacockButton {
+                label: "+ Add custom field";
+                ghost: true;
+                clicked => { root.show-field-form = !root.show-field-form; }
+            }
+
+            // ── Interaction log ──────────────────────────────────────────────
+            FeatherEyeDivider { label: "INTERACTION LOG"; }
+            if interactions.length == 0 : Text {
+                text: "No interactions logged yet.";
+                font-size: Theme.font-2xs;
+                color: Theme.text-muted;
+            }
+            for it in interactions : Text {
+                text: it.date-str + " · " + it.kind;
+                font-size: Theme.font-2xs;
+                color: Theme.text-secondary;
+            }
+
+            HorizontalLayout {
+                spacing: 8px;
+                PeacockButton {
+                    label: "Birth arcana";
+                    ghost: true;
+                    clicked => { root.edit-person(); }
+                }
+                PeacockButton {
+                    label: "Remove person";
+                    danger: true;
+                    clicked => { root.delete-person(); }
+                }
+            }
+        }
+    }
+}
+
+// ── Screen ───────────────────────────────────────────────────────────────────
+export component PeopleScreen inherits Rectangle {
+    in-out property <int> active-subtab: 0;
+
+    in property <[PersonItem]> people: [];
+    in property <PersonItem> selected-person;
+    in property <[PersonNoteItem]> person-notes: [];
+    in property <[PersonPhotoItem]> person-photos: [];
+    in property <[PersonFieldItem]> person-fields: [];
+    in property <[InteractionItem]> person-interactions: [];
+    in property <[GroupItem]> groups: [];
+    in property <[EventCountdownItem]> countdowns: [];
+    in property <[GraphNodeItem]> graph-nodes: [];
+    in property <[GraphEdgeItem]> graph-edges: [];
+
+    in-out property <string> people-search: "";
+    in-out property <string> circle-filter: "All";
+    in-out property <bool> orbit-view: true;
+    in-out property <bool> show-detail: false;
+    in-out property <string> pending-delete-id: "";
+    in-out property <bool> save-missing-name-warned: false;
+
+    // Editor state
+    in-out property <bool> show-editor: false;
+    in-out property <string> edit-id: "";
+    in-out property <string> edit-name: "";
+    in-out property <string> edit-nickname: "";
+    in-out property <string> edit-relationship: "";
+    in-out property <string> edit-circle: "Close";
+    in-out property <string> edit-birthday: "";
+    in-out property <string> edit-phone: "";
+    in-out property <string> edit-email: "";
+    in-out property <string> edit-address: "";
+    in-out property <string> edit-socials: "";
+    in-out property <string> edit-how-met: "";
+    in-out property <string> edit-likes: "";
+    in-out property <string> edit-dislikes: "";
+    in-out property <string> edit-gift-ideas: "";
+    in-out property <string> edit-private-notes: "";
+    in-out property <string> edit-tags: "";
+    in-out property <int> edit-nudge: 14;
+
+    callback search-changed(string);
+    callback filter-changed(string);
+    callback select-person(string);
+    callback save-person(PersonDraft);
+    callback log-interaction(string, string);
+    callback delete-person(string);
+    callback add-person-note(string, string);
+    callback delete-person-note(string, string);
+    callback add-person-field(string, string, string);
+    callback delete-person-field(string, int);
+    callback pick-person-photo(string);
+    callback pick-person-avatar(string);
+    callback remove-person-photo(string, string);
+    callback open-person-arcana(string);
+    callback graph-node-clicked(string);
+
+    background: transparent;
+
+    property <string> pending-name: pending-delete-id != "" ? selected-person.name : "";
+
+    function open-new-editor() {
+        root.edit-id = "";
+        root.edit-name = "";
+        root.edit-nickname = "";
+        root.edit-relationship = "";
+        root.edit-circle = "Close";
+        root.edit-birthday = "";
+        root.edit-phone = "";
+        root.edit-email = "";
+        root.edit-address = "";
+        root.edit-socials = "";
+        root.edit-how-met = "";
+        root.edit-likes = "";
+        root.edit-dislikes = "";
+        root.edit-gift-ideas = "";
+        root.edit-private-notes = "";
+        root.edit-tags = "";
+        root.edit-nudge = 14;
+        root.save-missing-name-warned = false;
+        root.show-editor = true;
+    }
+
+    function open-edit-editor() {
+        root.edit-id = root.selected-person.id;
+        root.edit-name = root.selected-person.name;
+        root.edit-nickname = root.selected-person.nickname;
+        root.edit-relationship = root.selected-person.relationship;
+        root.edit-circle = root.selected-person.circle;
+        root.edit-birthday = root.selected-person.birthday == "Not set" ? "" : root.selected-person.birthday;
+        root.edit-phone = root.selected-person.phone;
+        root.edit-email = root.selected-person.email;
+        root.edit-address = root.selected-person.address;
+        root.edit-socials = root.selected-person.socials;
+        root.edit-how-met = root.selected-person.how-met;
+        root.edit-likes = root.selected-person.likes;
+        root.edit-dislikes = root.selected-person.dislikes;
+        root.edit-gift-ideas = root.selected-person.gift-ideas;
+        root.edit-private-notes = root.selected-person.private-notes;
+        root.edit-tags = root.selected-person.tags-text;
+        root.edit-nudge = 14;
+        root.show-editor = true;
+    }
+
+    VerticalLayout {
+        width: parent.width;
+        height: parent.height;
+        padding: Theme.is-phone ? 14px : 26px;
+        spacing: 16px;
+
+        SectionHeader {
+            title: "People & Web";
+            subtitle: "Profiles, evidence, notes, and the circles between you.";
+            action-label: "New profile";
+            action-clicked => { root.open-new-editor(); }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+            for tab[idx] in ["Directory", "Circles", "Countdowns", "Web"] : PeacockChip {
+                label: tab;
+                selected: root.active-subtab == idx;
+                clicked => { root.active-subtab = idx; }
+            }
+        }
+
+        // Tab content fills the remaining height.
+        Rectangle {
+        vertical-stretch: 1;
+
+        // TAB 0: DIRECTORY + PROFILE
+        if active-subtab == 0 : Rectangle {
+            width: parent.width;
+            height: parent.height;
+
+            // Phone: list OR full profile.
+            if Theme.is-phone : VerticalLayout {
+                width: parent.width;
+                height: parent.height;
+                spacing: 12px;
+
+                if root.show-detail : PersonProfile {
+                    width: parent.width;
+                    height: parent.height;
+                    person: root.selected-person;
+                    notes: root.person-notes;
+                    photos: root.person-photos;
+                    fields: root.person-fields;
+                    interactions: root.person-interactions;
+                    show-back: true;
+                    back => { root.show-detail = false; }
+                    edit-person => { root.open-edit-editor(); }
+                    delete-person => { root.pending-delete-id = root.selected-person.id; }
+                    log-interaction(kind) => { root.log-interaction(root.selected-person.id, kind); }
+                    add-note(body) => { root.add-person-note(root.selected-person.id, body); }
+                    delete-note(id) => { root.delete-person-note(root.selected-person.id, id); }
+                    add-field(label, value) => { root.add-person-field(root.selected-person.id, label, value); }
+                    delete-field(idx) => { root.delete-person-field(root.selected-person.id, idx); }
+                    pick-photo => { root.pick-person-photo(root.selected-person.id); }
+                    pick-avatar => { root.pick-person-avatar(root.selected-person.id); }
+                    remove-photo(name) => { root.remove-person-photo(root.selected-person.id, name); }
+                }
+
+                if !root.show-detail : VerticalLayout {
+                    width: parent.width;
+                    height: parent.height;
+                    spacing: 12px;
+
+                    PeacockInput {
+                        text <=> root.people-search;
+                        placeholder: "Search people, nicknames, tags…";
+                        edited(q) => { root.search-changed(q); }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        for c in ["All", "Inner", "Close", "Friends", "Acquaintances"] : PeacockChip {
+                            label: (Theme.is-phone && c == "Acquaintances") ? "Acq." : c;
+                            selected: root.circle-filter == c;
+                            clicked => { root.circle-filter = c; root.filter-changed(c); }
+                        }
+                    }
+
+                    if root.people.length == 0 : EmptyStateView {
+                        title: "Your directory is empty";
+                        subtitle: "Create your first profile. Add a name, a face, and anything you want to remember.";
+                        action-label: "Create a profile";
+                        action-clicked => { root.open-new-editor(); }
+                    }
+
+                    Flickable {
+                        vertical-stretch: 1;
+                        content-height: phone-col.preferred-height + 90px;
+                        phone-col := VerticalLayout {
+                            width: parent.width;
+                            spacing: 10px;
+                            for p in root.people : PersonCard {
+                                person: p;
+                                selected: p.id == root.selected-person.id;
+                                clicked => {
+                                    root.select-person(p.id);
+                                    root.show-detail = true;
+                                }
+                                remove-clicked => {
+                                    root.select-person(p.id);
+                                    root.pending-delete-id = p.id;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Tablet / desktop: list + side profile.
+            if !Theme.is-phone : HorizontalLayout {
+                width: parent.width;
+                height: parent.height;
+                spacing: 18px;
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: 12px;
+
+                    PeacockInput {
+                        text <=> root.people-search;
+                        placeholder: "Search people, nicknames, tags…";
+                        edited(q) => { root.search-changed(q); }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        for c in ["All", "Inner", "Close", "Friends", "Acquaintances"] : PeacockChip {
+                            label: (Theme.is-phone && c == "Acquaintances") ? "Acq." : c;
+                            selected: root.circle-filter == c;
+                            clicked => { root.circle-filter = c; root.filter-changed(c); }
+                        }
+                    }
+
+                    if root.people.length == 0 : EmptyStateView {
+                        title: "Your directory is empty";
+                        subtitle: "Create your first profile. Add a name, a face, and anything you want to remember.";
+                        action-label: "Create a profile";
+                        action-clicked => { root.open-new-editor(); }
+                    }
+
+                    Flickable {
+                        vertical-stretch: 1;
+                        content-height: people-col.preferred-height + 16px;
+                        people-col := VerticalLayout {
+                            width: parent.width;
+                            spacing: 10px;
+
+                            if Theme.is-tablet-landscape : VerticalLayout {
+                                spacing: 10px;
+                                for row in (root.people.length + 1) / 2 : HorizontalLayout {
+                                    spacing: 10px;
+                                    if row * 2 < root.people.length : PersonCard {
+                                        horizontal-stretch: 1;
+                                        person: root.people[row * 2];
+                                        selected: root.people[row * 2].id == root.selected-person.id;
+                                        clicked => { root.select-person(root.people[row * 2].id); }
+                                        remove-clicked => {
+                                            root.select-person(root.people[row * 2].id);
+                                            root.pending-delete-id = root.people[row * 2].id;
+                                        }
+                                    }
+                                    if row * 2 + 1 < root.people.length : PersonCard {
+                                        horizontal-stretch: 1;
+                                        person: root.people[row * 2 + 1];
+                                        selected: root.people[row * 2 + 1].id == root.selected-person.id;
+                                        clicked => { root.select-person(root.people[row * 2 + 1].id); }
+                                        remove-clicked => {
+                                            root.select-person(root.people[row * 2 + 1].id);
+                                            root.pending-delete-id = root.people[row * 2 + 1].id;
+                                        }
+                                    }
+                                }
+                            }
+                            if !Theme.is-tablet-landscape : VerticalLayout {
+                                spacing: 10px;
+                                for p in root.people : PersonCard {
+                                    person: p;
+                                    selected: p.id == root.selected-person.id;
+                                    clicked => { root.select-person(p.id); }
+                                    remove-clicked => {
+                                        root.select-person(p.id);
+                                        root.pending-delete-id = p.id;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if root.selected-person.id != "" : PersonProfile {
+                    width: 400px;
+                    vertical-stretch: 1;
+                    person: root.selected-person;
+                    notes: root.person-notes;
+                    photos: root.person-photos;
+                    fields: root.person-fields;
+                    interactions: root.person-interactions;
+                    edit-person => { root.open-edit-editor(); }
+                    delete-person => { root.pending-delete-id = root.selected-person.id; }
+                    log-interaction(kind) => { root.log-interaction(root.selected-person.id, kind); }
+                    add-note(body) => { root.add-person-note(root.selected-person.id, body); }
+                    delete-note(id) => { root.delete-person-note(root.selected-person.id, id); }
+                    add-field(label, value) => { root.add-person-field(root.selected-person.id, label, value); }
+                    delete-field(idx) => { root.delete-person-field(root.selected-person.id, idx); }
+                    pick-photo => { root.pick-person-photo(root.selected-person.id); }
+                    pick-avatar => { root.pick-person-avatar(root.selected-person.id); }
+                    remove-photo(name) => { root.remove-person-photo(root.selected-person.id, name); }
+                }
+                if root.selected-person.id == "" : PeacockCard {
+                    width: 400px;
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        alignment: center;
+                        padding: 32px;
+                        Text {
+                            text: "Select a profile";
+                            font-family: Theme.font-display;
+                            font-size: Theme.font-xl;
+                            color: Theme.text-primary;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: "Choose someone from the directory, or create a new profile.";
+                            font-size: Theme.font-xs;
+                            color: Theme.text-secondary;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+
+        // TAB 1: CIRCLES
+        if active-subtab == 1 : Flickable {
+            width: parent.width;
+            height: parent.height;
+            content-height: grp-col.preferred-height + 24px;
+            grp-col := VerticalLayout {
+                width: parent.width;
+                spacing: 12px;
+
+                FeatherEyeDivider { label: "CLOSENESS CIRCLES"; }
+
+                if root.groups.length == 0 : EmptyStateView {
+                    title: "No circles yet";
+                    subtitle: "Circles group the people in your life by closeness. They are created as you add profiles.";
+                }
+
+                for grp in root.groups : PeacockCard {
+                    HorizontalLayout {
+                        padding: 18px;
+                        alignment: space-between;
+                        spacing: 14px;
+                        VerticalLayout {
+                            spacing: 4px;
+                            Text {
+                                text: grp.name;
+                                font-family: Theme.font-display;
+                                font-size: Theme.font-xl;
+                                font-weight: 600;
+                                color: Theme.text-primary;
+                            }
+                            Text {
+                                text: grp.member-count + " people · nudge every " + grp.nudge-days + " days";
+                                font-size: Theme.font-xs;
+                                color: Theme.text-secondary;
+                            }
+                        }
+                        FeatherEyeEmblem {
+                            size: 34px;
+                            gold-shimmer: grp.color-idx == 0;
+                        }
+                    }
+                }
+            }
+        }
+
+        // TAB 2: COUNTDOWNS
+        if active-subtab == 2 : Flickable {
+            width: parent.width;
+            height: parent.height;
+            content-height: cd-col.preferred-height + 24px;
+            cd-col := VerticalLayout {
+                width: parent.width;
+                spacing: 10px;
+
+                FeatherEyeDivider { label: "BIRTHDAYS & ANNIVERSARIES"; }
+
+                if root.countdowns.length == 0 : EmptyStateView {
+                    title: "No dates yet";
+                    subtitle: "Add a birthday to a profile and it will appear here with a live countdown.";
+                }
+
+                for ev in root.countdowns : CountdownRing {
+                    item: ev;
+                }
+            }
+        }
+
+        // TAB 3: WEB
+        if active-subtab == 3 : VerticalLayout {
+            width: parent.width;
+            height: parent.height;
+            spacing: 12px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                Text {
+                    text: root.orbit-view ? "Concentric closeness orbits" : "Force-directed web";
+                    font-family: Theme.font-display;
+                    font-size: Theme.font-lg;
+                    font-weight: 600;
+                    color: Theme.accent-secondary;
+                }
+                PeacockChip {
+                    label: root.orbit-view ? "Force view" : "Orbit view";
+                    selected: root.orbit-view;
+                    clicked => { root.orbit-view = !root.orbit-view; }
+                }
+            }
+
+            PeacockCard {
+                vertical-stretch: 1;
+                min-height: 380px;
+                highlighted: true;
+                clip: true;
+
+                if orbit-view : Rectangle {
+                    width: parent.width;
+                    height: parent.height;
+                    background: transparent;
+
+                    for ring-idx in 3 : Rectangle {
+                        property <length> d: min(parent.width, parent.height) * (0.28 + ring-idx * 0.24);
+                        x: (parent.width - d) / 2;
+                        y: (parent.height - d) / 2;
+                        width: d;
+                        height: d;
+                        border-radius: d / 2;
+                        background: transparent;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        opacity: 0.7;
+                    }
+                }
+
+                for edge in root.graph-edges : Rectangle {
+                    property <length> x1: parent.width * edge.x1-norm;
+                    property <length> y1: parent.height * edge.y1-norm;
+                    property <length> x2: parent.width * edge.x2-norm;
+                    property <length> y2: parent.height * edge.y2-norm;
+                    x: (x1 + x2) / 2 - 3px;
+                    y: (y1 + y2) / 2 - 3px;
+                    width: 6px;
+                    height: 6px;
+                    border-radius: 3px;
+                    background: edge.kind-idx == 0 ? Theme.accent-secondary : Theme.accent-primary;
+                    opacity: 0.55;
+                }
+
+                for node in root.graph-nodes : Rectangle {
+                    property <length> node-d: node.is-center ? 60px : 48px;
+                    x: parent.width * node.x-norm - node-d / 2;
+                    y: parent.height * node.y-norm - node-d / 2;
+                    width: node-d + 40px;
+                    height: node-d + 24px;
+                    background: transparent;
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+
+                        HorizontalLayout {
+                            alignment: center;
+                            FeatherEyeEmblem {
+                                size: node-d;
+                                lit: true;
+                                gold-shimmer: node.is-center || node.circle-idx == 0;
+                                pulsing: node.is-center;
+                            }
+                        }
+
+                        Text {
+                            text: node.label;
+                            font-size: 11px;
+                            font-weight: 600;
+                            color: Theme.text-primary;
+                            horizontal-alignment: center;
+                            overflow: elide;
+                        }
+
+                        if node.arcana-badge != "" : Text {
+                            text: node.arcana-badge;
+                            font-size: 9px;
+                            color: Theme.accent-secondary;
+                            horizontal-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.graph-node-clicked(node.id); }
+                    }
+                }
+            }
+        }
+        }
+    }
+
+    // ── Editor modal ─────────────────────────────────────────────────────────
+    if root.show-editor : Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: Theme.scrim;
+
+        TouchArea { clicked => { root.show-editor = false; } }
+
+        PeacockCard {
+            x: (parent.width - min(620px, parent.width - 24px)) / 2;
+            y: (parent.height - min(760px, parent.height - 24px)) / 2;
+            width: min(620px, parent.width - 24px);
+            height: min(760px, parent.height - 24px);
+            gold-trim: true;
+            elevated: true;
+
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: root.edit-id == "" ? "New profile" : "Edit profile";
+                        font-family: Theme.font-display;
+                        font-size: Theme.font-xl;
+                        font-weight: 600;
+                        color: Theme.text-primary;
+                        vertical-alignment: center;
+                    }
+                    IconButton {
+                        icon: @image-url("../icons/x.svg");
+                        a11y-label: "Close editor";
+                        clicked => { root.show-editor = false; }
+                    }
+                }
+
+                Flickable {
+                    vertical-stretch: 1;
+                    content-height: form.preferred-height + 12px;
+
+                    form := VerticalLayout {
+                        width: parent.width;
+                        spacing: 10px;
+
+                        PeacockInput { text <=> root.edit-name; placeholder: "Full name *"; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            PeacockInput { horizontal-stretch: 1; text <=> root.edit-nickname; placeholder: "Initials / nickname"; }
+                            PeacockInput { horizontal-stretch: 1; text <=> root.edit-relationship; placeholder: "Relationship"; }
+                        }
+                        PeacockInput { text <=> root.edit-birthday; placeholder: "Birthday (YYYY-MM-DD)"; }
+
+                        Text {
+                            text: "CIRCLE";
+                            font-size: 9px;
+                            font-weight: 600;
+                            letter-spacing: 1.4px;
+                            color: Theme.accent-primary;
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            for c in ["Inner", "Close", "Friends", "Acquaintances"] : PeacockChip {
+                                label: c;
+                                selected: root.edit-circle == c;
+                                clicked => { root.edit-circle = c; }
+                            }
+                        }
+
+                        Text {
+                            text: "CHECK-IN RHYTHM";
+                            font-size: 9px;
+                            font-weight: 600;
+                            letter-spacing: 1.4px;
+                            color: Theme.accent-primary;
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            for d in [7, 14, 30, 60] : PeacockChip {
+                                label: d + " days";
+                                selected: root.edit-nudge == d;
+                                clicked => { root.edit-nudge = d; }
+                            }
+                        }
+
+                        FeatherEyeDivider { label: "CONTACT & ORIGIN"; }
+                        PeacockInput { text <=> root.edit-phone; placeholder: "Phone"; }
+                        PeacockInput { text <=> root.edit-email; placeholder: "Email"; }
+                        PeacockInput { text <=> root.edit-address; placeholder: "Address"; }
+                        PeacockInput { text <=> root.edit-socials; placeholder: "Links / social handles"; }
+                        PeacockInput { text <=> root.edit-how-met; placeholder: "How you met"; }
+
+                        FeatherEyeDivider { label: "ABOUT"; }
+                        PeacockInput { text <=> root.edit-likes; placeholder: "Likes"; }
+                        PeacockInput { text <=> root.edit-dislikes; placeholder: "Dislikes"; }
+                        PeacockInput { text <=> root.edit-gift-ideas; placeholder: "Gift ideas"; }
+                        PeacockInput { text <=> root.edit-tags; placeholder: "Tags (comma separated)"; }
+                        PeacockInput {
+                            text <=> root.edit-private-notes;
+                            placeholder: "Private notes — anything you want to remember";
+                            multiline: true;
+                        }
+                    }
+                }
+
+                // Actions stay outside the scroll area so they are always reachable.
+                HorizontalLayout {
+                    spacing: 10px;
+                    PeacockButton {
+                        horizontal-stretch: 1;
+                        label: root.edit-id == "" ? "Create profile" : "Save changes";
+                        primary: true;
+                        clicked => {
+                            if root.edit-name != "" {
+                                root.save-person({
+                                    id: root.edit-id,
+                                    name: root.edit-name,
+                                    nickname: root.edit-nickname,
+                                    relationship: root.edit-relationship,
+                                    circle: root.edit-circle,
+                                    birthday: root.edit-birthday,
+                                    phone: root.edit-phone,
+                                    email: root.edit-email,
+                                    address: root.edit-address,
+                                    socials: root.edit-socials,
+                                    how-met: root.edit-how-met,
+                                    likes: root.edit-likes,
+                                    dislikes: root.edit-dislikes,
+                                    gift-ideas: root.edit-gift-ideas,
+                                    private-notes: root.edit-private-notes,
+                                    tags: root.edit-tags,
+                                    nudge-days: root.edit-nudge,
+                                });
+                                root.show-editor = false;
+                            } else {
+                                root.save-missing-name-warned = true;
+                            }
+                        }
+                    }
+                    PeacockButton {
+                        horizontal-stretch: 1;
+                        label: "Cancel";
+                        ghost: true;
+                        clicked => { root.show-editor = false; }
+                    }
+                }
+
+                if root.save-missing-name-warned && root.edit-name == "" : Text {
+                    text: "Add a name before saving.";
+                    font-size: Theme.font-2xs;
+                    color: Theme.danger;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+
+    // ── Delete confirmation ──────────────────────────────────────────────────
+    if root.pending-delete-id != "" : Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: Theme.scrim;
+
+        TouchArea { clicked => { root.pending-delete-id = ""; } }
+
+        PeacockCard {
+            x: (parent.width - min(400px, parent.width - 40px)) / 2;
+            y: (parent.height - 232px) / 2;
+            width: min(400px, parent.width - 40px);
+            height: 232px;
+            gold-trim: true;
+            elevated: true;
+
+            VerticalLayout {
+                padding: 24px;
+                spacing: 12px;
+                alignment: center;
+
+                FeatherEyeEmblem { size: 40px; lit: true; }
+                Text {
+                    text: "Remove this person?";
+                    font-family: Theme.font-display;
+                    font-size: Theme.font-xl;
+                    font-weight: 600;
+                    color: Theme.text-primary;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "Their profile, notes, photos, group memberships and birthday reminders will be removed from this device. This cannot be undone.";
+                    font-size: Theme.font-xs;
+                    color: Theme.text-secondary;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    alignment: center;
+                    PeacockButton {
+                        label: "Keep";
+                        ghost: true;
+                        clicked => { root.pending-delete-id = ""; }
+                    }
+                    PeacockButton {
+                        label: "Remove";
+                        danger: true;
+                        clicked => {
+                            root.delete-person(root.pending-delete-id);
+                            root.pending-delete-id = "";
+                            root.show-detail = false;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

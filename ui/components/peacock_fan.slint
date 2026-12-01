@@ -1,0 +1,134 @@
+import { Theme } from "../theme.slint";
+import { FeatherEyeEmblem } from "feather_eye.slint";
+import { Icon } from "common_controls.slint";
+
+// Unfurling peacock-fan quick-action menu. Tap the feather-eye hub to fan the
+// four primary actions out along an arc.
+export component PeacockFanMenu inherits Rectangle {
+    in-out property <bool> open: false;
+    callback quick-new-entry();
+    callback quick-record-voice();
+    callback quick-draw-card();
+    callback quick-new-note();
+
+    property <length> radius: Theme.is-phone ? 92px : 120px;
+    width: open ? (radius + 72px) : 64px;
+    height: open ? (radius + 72px) : 64px;
+    background: transparent;
+
+    property <float> spread: open ? 1.0 : 0.0;
+    animate spread { duration: Theme.anim-normal; easing: ease-out; }
+
+    property <length> anchor-x: self.width - 32px;
+    property <length> anchor-y: self.height - 32px;
+
+    for action[idx] in [
+        { id: "entry", label: "Entry", ang: -90deg, icon: @image-url("../icons/pen-line.svg") },
+        { id: "voice", label: "Voice", ang: -118deg, icon: @image-url("../icons/mic.svg") },
+        { id: "tarot", label: "Draw", ang: -146deg, icon: @image-url("../icons/wand-2.svg") },
+        { id: "note", label: "Note", ang: -174deg, icon: @image-url("../icons/book-open.svg") },
+    ] : Rectangle {
+        property <length> petal-w: Theme.is-phone ? 58px : 72px;
+        property <length> petal-h: 36px;
+        width: petal-w;
+        height: petal-h;
+        border-radius: Theme.radius-pill;
+        background: Theme.surface-elevated;
+        border-width: 1px;
+        border-color: idx == 0 ? Theme.accent-primary : Theme.border;
+        drop-shadow-color: #00000066;
+        drop-shadow-blur: 14px;
+        drop-shadow-offset-y: 5px;
+        opacity: spread;
+        visible: spread > 0.05;
+
+        property <percent> pop: spread < 1.0 ? 88% : 100%;
+        transform-scale-x: pop;
+        transform-scale-y: pop;
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+
+        x: anchor-x + (radius * spread) * cos(action.ang) - self.width / 2;
+        y: anchor-y + (radius * spread) * sin(action.ang) - self.height / 2;
+
+        accessible-role: button;
+        accessible-label: "Quick action " + action.label;
+
+        HorizontalLayout {
+            alignment: center;
+            spacing: 6px;
+            Icon {
+                source: action.icon;
+                icon-size: 15px;
+                tint: idx == 0 ? Theme.accent-primary : Theme.text-primary;
+            }
+            Text {
+                text: action.label;
+                font-size: Theme.font-2xs;
+                font-weight: 600;
+                color: Theme.text-primary;
+                vertical-alignment: center;
+            }
+        }
+
+        TouchArea {
+            enabled: root.open;
+            mouse-cursor: pointer;
+            clicked => {
+                root.open = false;
+                if action.id == "entry" { root.quick-new-entry(); }
+                else if action.id == "voice" { root.quick-record-voice(); }
+                else if action.id == "tarot" { root.quick-draw-card(); }
+                else { root.quick-new-note(); }
+            }
+        }
+    }
+
+    // Hub
+    Rectangle {
+        x: anchor-x - 30px;
+        y: anchor-y - 30px;
+        width: 60px;
+        height: 60px;
+        border-radius: 30px;
+        background: open ? Theme.gradient-feather : Theme.surface-elevated;
+        border-width: 1.5px;
+        border-color: open ? transparent : Theme.border-gold;
+        drop-shadow-color: #00000080;
+        drop-shadow-blur: 20px;
+        drop-shadow-offset-y: 8px;
+
+        property <percent> hub-scale: open ? 108% : 100%;
+        transform-scale-x: hub-scale;
+        transform-scale-y: hub-scale;
+        transform-origin: { x: self.width / 2, y: self.height / 2 };
+
+        accessible-role: button;
+        accessible-label: open ? "Close quick actions" : "Open quick actions";
+
+        if open : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            border-radius: self.width / 2;
+            background: transparent;
+            Icon {
+                source: @image-url("../icons/x.svg");
+                icon-size: 24px;
+                tint: #04120F;
+                x: (parent.width - self.width) / 2;
+                y: (parent.height - self.height) / 2;
+            }
+        }
+        if !open : FeatherEyeEmblem {
+            size: 34px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            lit: true;
+            pulsing: true;
+        }
+
+        TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.open = !root.open; }
+        }
+    }
+}

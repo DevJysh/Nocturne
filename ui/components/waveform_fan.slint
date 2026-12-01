@@ -1,0 +1,51 @@
+import { Theme } from "../theme.slint";
+import { FeatherEyeEmblem } from "feather_eye.slint";
+
+// Breathing feather-fan waveform for Voice Notes recording & playback
+export component FeatherFanWaveform inherits Rectangle {
+    in property <bool> active: false;
+    in property <float> level: 0.4; // 0.0 .. 1.0
+
+    height: 112px;
+    background: transparent;
+
+    property <float> t: (!Theme.reduce-motion && active)
+        ? mod(animation-tick() / 1.4s, 1.0)
+        : 0.0;
+
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+
+        for idx in 9 : Rectangle {
+            property <float> dist-from-center: abs(idx - 4) / 4.0;
+            property <float> wave: active && !Theme.reduce-motion
+                ? (0.35 + 0.65 * abs(sin(360deg * mod(t + idx * 0.11, 1.0))))
+                : (0.28 + 0.22 * (1.0 - dist-from-center));
+            property <float> amp: clamp(wave * (0.45 + 0.55 * root.level) * (1.0 - 0.35 * dist-from-center), 0.18, 1.0);
+
+            width: 18px;
+            height: parent.height;
+            background: transparent;
+
+            // Feather stem bar
+            Rectangle {
+                x: (parent.width - 6px) / 2;
+                y: parent.height - self.height - 6px;
+                width: 6px;
+                height: (parent.height - 28px) * amp;
+                border-radius: 3px;
+                background: active ? Theme.accent-primary : Theme.accent-violet;
+            }
+
+            // Feather-eye tip
+            FeatherEyeEmblem {
+                size: 16px;
+                x: (parent.width - self.width) / 2;
+                y: parent.height - ((parent.height - 28px) * amp) - 22px;
+                lit: active || idx == 4;
+                gold-shimmer: active && idx == 4;
+            }
+        }
+    }
+}

@@ -1,0 +1,503 @@
+import { Theme } from "../theme.slint";
+import { DiaryEntryItem, NoteItem } from "../models.slint";
+import { FeatherEyeDivider } from "../components/feather_eye.slint";
+import {
+    PeacockButton, PeacockChip, PeacockInput, PeacockCard
+} from "../components/common_controls.slint";
+
+// Diary, Notes & Photo Journal screens
+export component DiaryNotesScreen inherits Rectangle {
+    // 0 = Diary, 1 = Notes, 2 = Photo Journal
+    in-out property <int> active-subtab: 0;
+    in-out property <bool> distraction-free: false;
+
+    // Diary state
+    in property <[DiaryEntryItem]> entries: [];
+    in-out property <string> diary-search: "";
+    in-out property <string> draft-title: "";
+    in-out property <string> draft-body: "";
+    in-out property <int> draft-mood: 4; // 1..5 peacock-feather mood scale
+    in-out property <string> draft-weather: "Clear night";
+    in-out property <string> draft-tags: "";
+    in property <string> prompt-of-day: "What small detail surprised you today?";
+    in property <string> this-day-last-year: "No entry on this day last year yet.";
+    in property <int> streak-days: 0;
+
+    // Notes state
+    in property <[NoteItem]> notes: [];
+    in-out property <string> note-search: "";
+    in-out property <string> note-folder: "All";
+    in-out property <string> draft-note-title: "";
+    in-out property <string> draft-note-body: "";
+    in-out property <string> draft-note-folder: "General";
+
+    // Photo Journal state
+    in-out property <string> collage-layout: "Feather-Fan"; // Polaroid Stack, Feather-Fan, Film Strip
+    in-out property <bool> blur-faces: false;
+
+    callback diary-search-changed(string);
+    callback save-diary-entry(string, string, int, string, string);
+    callback apply-diary-template(string);
+    callback select-diary-entry(string);
+    callback note-search-changed(string);
+    callback save-note(string, string, string);
+    callback select-note(string);
+    callback attach-photo-requested();
+
+    background: transparent;
+
+    VerticalLayout {
+        width: parent.width;
+        height: parent.height;
+        padding: Theme.is-phone ? 12px : 18px;
+        spacing: 12px;
+
+        // Top subtab + distraction-free toggle
+        HorizontalLayout {
+            alignment: space-between;
+            spacing: 8px;
+
+            HorizontalLayout {
+                spacing: 8px;
+                for tab[idx] in ["Diary", "Notes", "Photo Journal"] : PeacockChip {
+                    label: tab;
+                    selected: root.active-subtab == idx;
+                    clicked => { root.active-subtab = idx; }
+                }
+            }
+
+            if active-subtab == 0 : PeacockChip {
+                label: distraction-free ? "Exit Focus Mode" : "Focus Mode";
+                selected: distraction-free;
+                clicked => { root.distraction-free = !root.distraction-free; }
+            }
+        }
+
+        // Tab content fills the remaining height. An unconditional container is
+        // required because conditional (`if`) children do not receive stretch space.
+        Rectangle {
+        vertical-stretch: 1;
+
+        // TAB 0: DIARY
+        if active-subtab == 0 : HorizontalLayout {
+            width: parent.width;
+            height: parent.height;
+            spacing: 14px;
+
+            // Entries list (hidden in distraction-free mode)
+            if !distraction-free && (Theme.is-tablet-landscape || Theme.is-tablet-portrait) : VerticalLayout {
+                width: Theme.is-tablet-landscape ? 320px : 240px;
+                spacing: 10px;
+
+                PeacockInput {
+                    text <=> root.diary-search;
+                    placeholder: "Search diary entries...";
+                    edited(q) => { root.diary-search-changed(q); }
+                }
+
+                // Year-in-Feathers mini heatmap & streak
+                PeacockCard {
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 6px;
+                        HorizontalLayout {
+                            alignment: space-between;
+                            Text {
+                                text: "Year in Feathers";
+                                font-size: Theme.font-xs;
+                                font-weight: 700;
+                                color: Theme.accent-secondary;
+                            }
+                            Text {
+                                text: root.streak-days + "d streak";
+                                font-size: Theme.font-xs;
+                                color: Theme.accent-primary;
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 4px;
+                            for i in 14 : Rectangle {
+                                height: 14px;
+                                horizontal-stretch: 1;
+                                border-radius: 3px;
+                                background:
+                                    mod(i, 5) == 0 ? Theme.mood-5 :
+                                    mod(i, 4) == 0 ? Theme.mood-4 :
+                                    mod(i, 3) == 0 ? Theme.mood-3 :
+                                    mod(i, 2) == 0 ? Theme.mood-2 :
+                                    Theme.mood-1;
+                                opacity: 0.85;
+                            }
+                        }
+                    }
+                }
+
+                Flickable {
+                    vertical-stretch: 1;
+                    content-height: entry-list.preferred-height + 16px;
+                    entry-list := VerticalLayout {
+                        width: parent.width;
+                        spacing: 8px;
+                        for entry in root.entries : PeacockCard {
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 4px;
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    Text {
+                                        text: entry.title;
+                                        font-size: Theme.font-sm;
+                                        font-weight: 700;
+                                        color: Theme.text-primary;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: entry.date-str;
+                                        font-size: 10px;
+                                        color: Theme.text-muted;
+                                    }
+                                }
+                                Text {
+                                    text: entry.preview;
+                                    font-size: Theme.font-xs;
+                                    color: Theme.text-secondary;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: entry.mood-label + " · " + entry.tags-text;
+                                    font-size: 10px;
+                                    color: Theme.accent-primary;
+                                    overflow: elide;
+                                }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.draft-title = entry.title;
+                                    root.draft-body = entry.body;
+                                    root.draft-mood = entry.mood;
+                                    root.draft-weather = entry.weather;
+                                    root.draft-tags = entry.tags-text;
+                                    root.select-diary-entry(entry.id);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Diary Editor Pane
+            PeacockCard {
+                horizontal-stretch: 1;
+                gold-trim: distraction-free;
+
+                Flickable {
+                    width: parent.width;
+                    height: parent.height;
+                    content-height: editor-col.preferred-height + 24px;
+
+                    editor-col := VerticalLayout {
+                        width: parent.width;
+                        padding: 16px;
+                        spacing: 12px;
+
+                        if !distraction-free : Text {
+                            text: "Prompt: " + root.prompt-of-day;
+                            font-size: Theme.font-xs;
+                            color: Theme.accent-secondary;
+                            wrap: word-wrap;
+                        }
+
+                        if !distraction-free : HorizontalLayout {
+                            spacing: 6px;
+                            for tpl in ["Gratitude", "Dream", "Weekly Review"] : PeacockChip {
+                                label: tpl;
+                                clicked => { root.apply-diary-template(tpl); }
+                            }
+                        }
+
+                        PeacockInput {
+                            text <=> root.draft-title;
+                            placeholder: "Entry title...";
+                            a11y-label: "Diary entry title";
+                        }
+
+                        // Peacock-feather mood scale
+                        HorizontalLayout {
+                            spacing: 6px;
+                            Text {
+                                text: "Mood:";
+                                font-size: Theme.font-xs;
+                                color: Theme.text-secondary;
+                                vertical-alignment: center;
+                            }
+                            for m[idx] in [
+                                { lbl: "Storm", col: Theme.mood-1 },
+                                { lbl: "Dusk", col: Theme.mood-2 },
+                                { lbl: "Steady", col: Theme.mood-3 },
+                                { lbl: "Clear", col: Theme.mood-4 },
+                                { lbl: "Radiant", col: Theme.mood-5 },
+                            ] : PeacockChip {
+                                label: m.lbl;
+                                show-dot: true;
+                                dot-color: m.col;
+                                selected: root.draft-mood == (idx + 1);
+                                clicked => { root.draft-mood = idx + 1; }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            PeacockInput {
+                                horizontal-stretch: 1;
+                                text <=> root.draft-weather;
+                                placeholder: "Weather";
+                            }
+                            PeacockInput {
+                                horizontal-stretch: 1;
+                                text <=> root.draft-tags;
+                                placeholder: "Tags (comma separated)";
+                            }
+                        }
+
+                        PeacockInput {
+                            height: distraction-free ? 320px : 180px;
+                            text <=> root.draft-body;
+                            placeholder: "Write freely... use @Name to mention people or [[Note]] for wiki links.";
+                            multiline: true;
+                            a11y-label: "Diary entry body";
+                        }
+
+                        HorizontalLayout {
+                            alignment: space-between;
+                            PeacockButton {
+                                label: "Attach Photo";
+                                ghost: true;
+                                clicked => { root.attach-photo-requested(); }
+                            }
+                            PeacockButton {
+                                label: "Save Entry";
+                                primary: true;
+                                clicked => {
+                                    root.save-diary-entry(
+                                        root.draft-title,
+                                        root.draft-body,
+                                        root.draft-mood,
+                                        root.draft-weather,
+                                        root.draft-tags,
+                                    );
+                                    root.draft-title = "";
+                                    root.draft-body = "";
+                                }
+                            }
+                        }
+
+                        if !distraction-free : PeacockCard {
+                            VerticalLayout {
+                                padding: 10px;
+                                spacing: 4px;
+                                Text {
+                                    text: "This Day Last Year";
+                                    font-size: Theme.font-xs;
+                                    font-weight: 700;
+                                    color: Theme.accent-primary;
+                                }
+                                Text {
+                                    text: root.this-day-last-year;
+                                    font-size: Theme.font-xs;
+                                    color: Theme.text-secondary;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // TAB 1: NOTES
+        if active-subtab == 1 : HorizontalLayout {
+            width: parent.width;
+            height: parent.height;
+            spacing: 14px;
+
+            VerticalLayout {
+                width: Theme.is-tablet-landscape ? 320px : parent.width;
+                spacing: 10px;
+
+                PeacockInput {
+                    text <=> root.note-search;
+                    placeholder: "Full-text search notes (FTS5)...";
+                    edited(q) => { root.note-search-changed(q); }
+                }
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    for f in ["All", "General", "Ideas", "Checklists", "Pinned"] : PeacockChip {
+                        label: f;
+                        selected: root.note-folder == f;
+                        clicked => { root.note-folder = f; }
+                    }
+                }
+
+                Flickable {
+                    vertical-stretch: 1;
+                    content-height: notes-list.preferred-height + 16px;
+                    notes-list := VerticalLayout {
+                        width: parent.width;
+                        spacing: 8px;
+                        for n in root.notes : PeacockCard {
+                            VerticalLayout {
+                                padding: 12px;
+                                spacing: 4px;
+                                Text {
+                                    text: (n.is-pinned ? "[Pin] " : "") + n.title;
+                                    font-size: Theme.font-sm;
+                                    font-weight: 700;
+                                    color: Theme.text-primary;
+                                }
+                                Text {
+                                    text: n.preview;
+                                    font-size: Theme.font-xs;
+                                    color: Theme.text-secondary;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: n.folder + " · " + n.updated-at;
+                                    font-size: 10px;
+                                    color: Theme.text-muted;
+                                }
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.draft-note-title = n.title;
+                                    root.draft-note-body = n.body;
+                                    root.draft-note-folder = n.folder;
+                                    root.select-note(n.id);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if Theme.is-tablet-landscape : PeacockCard {
+                horizontal-stretch: 1;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    PeacockInput {
+                        text <=> root.draft-note-title;
+                        placeholder: "Note title...";
+                    }
+                    PeacockInput {
+                        text <=> root.draft-note-folder;
+                        placeholder: "Folder (e.g. General, Ideas)";
+                    }
+                    PeacockInput {
+                        height: 220px;
+                        text <=> root.draft-note-body;
+                        placeholder: "Markdown, checklists (- [ ] item), [[wiki links]], @mentions...";
+                        multiline: true;
+                    }
+                    HorizontalLayout {
+                        alignment: end;
+                        PeacockButton {
+                            label: "Save Note";
+                            primary: true;
+                            clicked => {
+                                root.save-note(root.draft-note-title, root.draft-note-body, root.draft-note-folder);
+                                root.draft-note-title = "";
+                                root.draft-note-body = "";
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // TAB 2: PHOTO JOURNAL
+        if active-subtab == 2 : Flickable {
+            width: parent.width;
+            height: parent.height;
+            content-height: photo-col.preferred-height + 24px;
+            photo-col := VerticalLayout {
+                width: parent.width;
+                spacing: 14px;
+
+                PeacockCard {
+                    gold-trim: true;
+                    HorizontalLayout {
+                        padding: 14px;
+                        alignment: space-between;
+                        spacing: 10px;
+                        VerticalLayout {
+                            spacing: 4px;
+                            Text {
+                                text: "Encrypted Photo Journal";
+                                font-size: Theme.font-md;
+                                font-weight: 700;
+                                color: Theme.text-primary;
+                            }
+                            Text {
+                                text: "EXIF & GPS metadata stripped by default · Stored encrypted at rest";
+                                font-size: Theme.font-xs;
+                                color: Theme.accent-primary;
+                            }
+                        }
+                        PeacockButton {
+                            label: "Add Photo";
+                            primary: true;
+                            clicked => { root.attach-photo-requested(); }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    for lay in ["Feather-Fan", "Polaroid Stack", "Film Strip"] : PeacockChip {
+                        label: lay;
+                        selected: root.collage-layout == lay;
+                        clicked => { root.collage-layout = lay; }
+                    }
+                    PeacockChip {
+                        label: root.blur-faces ? "Face Blur: On" : "Face Blur: Off";
+                        selected: root.blur-faces;
+                        clicked => { root.blur-faces = !root.blur-faces; }
+                    }
+                }
+
+                FeatherEyeDivider { label: root.collage-layout + " Preview"; }
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    for idx in 3 : PeacockCard {
+                        horizontal-stretch: 1;
+                        height: 180px;
+                        VerticalLayout {
+                            alignment: center;
+                            padding: 12px;
+                            spacing: 6px;
+                            Text {
+                                text: "Memory Frame #" + (idx + 1);
+                                font-size: Theme.font-sm;
+                                font-weight: 700;
+                                color: Theme.accent-secondary;
+                                horizontal-alignment: center;
+                            }
+                            Text {
+                                text: "Attach encrypted photos or pair a voice story.";
+                                font-size: Theme.font-xs;
+                                color: Theme.text-secondary;
+                                horizontal-alignment: center;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        }
+    }
+}

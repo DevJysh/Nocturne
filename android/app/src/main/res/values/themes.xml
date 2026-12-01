@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Nocturne" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/nocturne_midnight_indigo</item>
+        <item name="android:statusBarColor">@color/nocturne_midnight_indigo</item>
+        <item name="android:navigationBarColor">@color/nocturne_midnight_indigo</item>
+    </style>
+    <color name="nocturne_midnight_indigo">#0E0B2B</color>
+</resources>

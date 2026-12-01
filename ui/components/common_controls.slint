@@ -1,0 +1,398 @@
+import { Theme } from "../theme.slint";
+
+// ── Icon ─────────────────────────────────────────────────────────────────────
+// Monochrome line icon from the bundled Lucide set, tinted to the current theme.
+export component Icon inherits Image {
+    in property <length> icon-size: 20px;
+    in property <color> tint: Theme.text-primary;
+    width: icon-size;
+    height: icon-size;
+    colorize: tint;
+}
+
+// ── Button ───────────────────────────────────────────────────────────────────
+export component PeacockButton inherits Rectangle {
+    in property <string> label: "";
+    in property <bool> primary: false;
+    in property <bool> ghost: false;
+    in property <bool> danger: false;
+    in property <bool> active: false;
+    in property <bool> enabled: true;
+    in property <string> a11y-label: label;
+    callback clicked();
+
+    height: Theme.large-text ? 48px : 42px;
+    border-radius: Theme.radius-pill;
+    border-width: (primary || ghost || active) ? 1px : 1px;
+    border-color:
+        !enabled ? Theme.border :
+        danger ? Theme.danger :
+        primary ? transparent :
+        active ? Theme.accent-primary :
+        Theme.border;
+    background:
+        !enabled ? Theme.surface-muted :
+        danger ? (ta.pressed ? #C94350 : Theme.danger) :
+        primary ? Theme.gradient-feather :
+        active ? Theme.surface-elevated :
+        ghost ? transparent :
+        (ta.pressed ? Theme.surface-muted : Theme.surface);
+
+    drop-shadow-color: primary ? #00000055 : transparent;
+    drop-shadow-blur: primary ? 16px : 0px;
+    drop-shadow-offset-y: primary ? 6px : 0px;
+
+    property <percent> press-scale: ta.pressed ? 96% : 100%;
+    transform-scale-x: press-scale;
+    transform-scale-y: press-scale;
+    transform-origin: { x: self.width / 2, y: self.height / 2 };
+
+    animate background { duration: Theme.anim-fast; }
+    animate border-color { duration: Theme.anim-fast; }
+
+    accessible-role: button;
+    accessible-label: root.a11y-label;
+
+    HorizontalLayout {
+        padding-left: Theme.is-phone ? 12px : 18px;
+        padding-right: Theme.is-phone ? 12px : 18px;
+        alignment: center;
+        Text {
+            text: root.label;
+            font-size: Theme.font-sm;
+            font-weight: primary || active ? 600 : 500;
+            letter-spacing: 0.1px;
+            color:
+                !enabled ? Theme.text-muted :
+                (primary || danger) ? #04120F :
+                active ? Theme.accent-primary :
+                Theme.text-primary;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// ── Icon button ──────────────────────────────────────────────────────────────
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <length> button-size: 42px;
+    in property <length> glyph-size: 19px;
+    in property <string> a11y-label: "";
+    in property <bool> selected: false;
+    in property <bool> ghost: true;
+    in property <color> tint: selected ? Theme.accent-primary : Theme.text-secondary;
+    callback clicked();
+
+    width: button-size;
+    height: button-size;
+    border-radius: Theme.radius-pill;
+    background: selected ? Theme.surface-elevated : (ta.pressed ? Theme.surface-muted : transparent);
+    border-width: selected ? 1px : 0px;
+    border-color: Theme.accent-primary;
+
+    animate background { duration: Theme.anim-fast; }
+
+    accessible-role: button;
+    accessible-label: root.a11y-label;
+
+    Icon {
+        source: root.icon;
+        icon-size: root.glyph-size;
+        tint: root.tint;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// ── Chip ─────────────────────────────────────────────────────────────────────
+export component PeacockChip inherits Rectangle {
+    in property <string> label: "";
+    in property <bool> selected: false;
+    in property <color> dot-color: Theme.accent-primary;
+    in property <bool> show-dot: false;
+    callback clicked();
+
+    height: Theme.is-phone ? 28px : (Theme.large-text ? 36px : 32px);
+    border-radius: Theme.radius-pill;
+    border-width: 1px;
+    border-color: selected ? transparent : Theme.border;
+    background: selected ? Theme.gradient-feather : (ta.pressed ? Theme.surface-muted : Theme.surface);
+
+    property <percent> press-scale: ta.pressed ? 97% : 100%;
+    transform-scale-x: press-scale;
+    transform-scale-y: press-scale;
+    transform-origin: { x: self.width / 2, y: self.height / 2 };
+
+    animate background { duration: Theme.anim-fast; }
+
+    accessible-role: button;
+    accessible-label: root.label;
+
+    HorizontalLayout {
+        padding-left: Theme.is-phone ? 10px : 14px;
+        padding-right: Theme.is-phone ? 10px : 14px;
+        spacing: 7px;
+        alignment: center;
+
+        if show-dot : Rectangle {
+            width: 7px;
+            height: 7px;
+            border-radius: 4px;
+            background: root.dot-color;
+            y: (parent.height - self.height) / 2;
+        }
+
+        Text {
+            text: root.label;
+            font-size: Theme.is-phone ? 11px : Theme.font-xs;
+            font-weight: selected ? 600 : 500;
+            color: selected ? #04120F : Theme.text-secondary;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// ── Input ────────────────────────────────────────────────────────────────────
+export component PeacockInput inherits Rectangle {
+    in-out property <string> text: "";
+    in property <string> placeholder: "";
+    in property <bool> password: false;
+    in property <bool> multiline: false;
+    in property <string> a11y-label: placeholder;
+    callback accepted();
+    callback edited(string);
+
+    height: multiline ? 150px : (Theme.large-text ? 48px : 44px);
+    border-radius: Theme.radius-md;
+    border-width: input.has-focus ? 1.5px : 1px;
+    border-color: input.has-focus ? Theme.accent-primary : Theme.border;
+    background: input.has-focus ? Theme.surface-elevated : Theme.surface;
+    clip: true;
+
+    animate border-color { duration: Theme.anim-fast; }
+    animate background { duration: Theme.anim-fast; }
+
+    if root.text == "" : Text {
+        x: 14px;
+        y: multiline ? 12px : (parent.height - self.height) / 2;
+        text: root.placeholder;
+        font-size: Theme.font-sm;
+        color: Theme.text-muted;
+    }
+
+    input := TextInput {
+        x: 14px;
+        y: multiline ? 12px : (parent.height - self.height) / 2;
+        width: parent.width - 28px;
+        height: multiline ? parent.height - 24px : self.preferred-height;
+        text <=> root.text;
+        font-size: Theme.font-sm;
+        color: Theme.text-primary;
+        selection-background-color: Theme.accent-primary;
+        selection-foreground-color: #04120F;
+        single-line: !root.multiline;
+        wrap: root.multiline ? word-wrap : no-wrap;
+        input-type: root.password ? InputType.password : InputType.text;
+        accessible-role: text-input;
+        accessible-label: root.a11y-label;
+        accepted => { root.accepted(); }
+        edited => { root.edited(self.text); }
+    }
+}
+
+// ── Card ─────────────────────────────────────────────────────────────────────
+export component PeacockCard inherits Rectangle {
+    in property <bool> highlighted: false;
+    in property <bool> gold-trim: false;
+    in property <bool> elevated: false;
+    in property <bool> flush: false;
+    in property <bool> hud: true;
+
+    border-radius: Theme.radius-lg;
+    border-width: 1px;
+    border-color: gold-trim ? Theme.border-gold : (highlighted ? Theme.accent-primary : Theme.border);
+    background: Theme.glass-panel;
+    drop-shadow-color: highlighted ? #38E1D033 : Theme.shadow-color;
+    drop-shadow-blur: elevated || highlighted ? 28px : 16px;
+    drop-shadow-offset-y: elevated || highlighted ? 10px : 5px;
+    clip: false;
+
+    // A faint top-edge highlight gives the panel a glassy, tactile lift.
+    if !flush : Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: 1px;
+        border-radius: 1px;
+        background: Theme.glass-strong;
+        opacity: 0.7;
+    }
+
+    // HUD corner ticks
+    if hud : Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: transparent;
+        for corner in 4 : Rectangle {
+            property <bool> right: corner == 1 || corner == 3;
+            property <bool> bottom: corner >= 2;
+            x: right ? parent.width - 11px : 10px;
+            y: bottom ? parent.height - 11px : 10px;
+            width: 9px;
+            height: 9px;
+            background: transparent;
+            border-width: 1px;
+            border-color: highlighted || gold-trim ? Theme.accent-secondary : Theme.grid-line;
+            opacity: highlighted || gold-trim ? 0.75 : 0.30;
+        }
+    }
+}
+
+// ── Section header ───────────────────────────────────────────────────────────
+export component SectionHeader inherits Rectangle {
+    in property <string> title: "";
+    in property <string> subtitle: "";
+    in property <string> action-label: "";
+    callback action-clicked();
+
+    height: 64px;
+    background: transparent;
+
+    HorizontalLayout {
+        alignment: space-between;
+        spacing: 14px;
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: 3px;
+
+            title-text := Text {
+                text: root.title;
+                font-family: Theme.font-display;
+                font-size: Theme.font-2xl;
+                font-weight: 700;
+                letter-spacing: 0.3px;
+                color: Theme.text-primary;
+                overflow: elide;
+            }
+
+            if root.subtitle != "" : subtitle-text := Text {
+                text: root.subtitle;
+                font-size: Theme.font-xs;
+                letter-spacing: 0.2px;
+                color: Theme.text-secondary;
+                overflow: elide;
+            }
+        }
+
+        if root.action-label != "" : PeacockButton {
+            label: root.action-label;
+            ghost: true;
+            clicked => { root.action-clicked(); }
+        }
+    }
+
+    Rectangle {
+        x: 0;
+        y: parent.height - 2px;
+        width: 52px;
+        height: 2px;
+        background: Theme.gradient-feather;
+        opacity: 0.9;
+    }
+}
+
+// ── Misc ─────────────────────────────────────────────────────────────────────
+export component ReflectionDisclaimerBanner inherits Rectangle {
+    height: 32px;
+    border-radius: Theme.radius-pill;
+    background: Theme.surface-muted;
+    border-width: 1px;
+    border-color: Theme.border;
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        alignment: center;
+
+        Rectangle {
+            width: 6px;
+            height: 6px;
+            border-radius: 3px;
+            background: Theme.accent-secondary;
+            y: (parent.height - self.height) / 2;
+        }
+
+        Text {
+            text: "Tarot is for reflection, not prediction.";
+            font-size: Theme.font-2xs;
+            font-weight: 500;
+            letter-spacing: 0.4px;
+            color: Theme.text-secondary;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component EmptyStateView inherits Rectangle {
+    in property <string> title: "";
+    in property <string> subtitle: "";
+    in property <string> action-label: "";
+    callback action-clicked();
+
+    background: transparent;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: 12px;
+        padding: 32px;
+
+        Text {
+            text: root.title;
+            font-family: Theme.font-display;
+            font-size: Theme.font-xl;
+            font-weight: 600;
+            color: Theme.text-primary;
+            horizontal-alignment: center;
+        }
+
+        Text {
+            text: root.subtitle;
+            font-size: Theme.font-sm;
+            color: Theme.text-secondary;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+            max-width: 420px;
+        }
+
+        if root.action-label != "" : HorizontalLayout {
+            alignment: center;
+            PeacockButton {
+                label: root.action-label;
+                primary: true;
+                clicked => { root.action-clicked(); }
+            }
+        }
+    }
+}

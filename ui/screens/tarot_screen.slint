@@ -1,0 +1,693 @@
+import { Theme } from "../theme.slint";
+import {
+    TarotCardSummary, TarotCardDetail, BirthCardInfo,
+    SpreadCardSlot, QuizQuestionItem
+} from "../models.slint";
+import { TarotCardView } from "../components/tarot_card.slint";
+import { FeatherEyeProgressRing, FeatherEyeDivider } from "../components/feather_eye.slint";
+import {
+    PeacockButton, PeacockChip, PeacockInput, PeacockCard, ReflectionDisclaimerBanner,
+    SectionHeader, Icon, IconButton
+} from "../components/common_controls.slint";
+
+// Tarot atelier: browse the real deck, study a card, draw spreads, learn, and
+// calculate birth arcana.
+export component TarotScreen inherits Rectangle {
+    in-out property <int> active-subtab: 0;
+
+    in-out property <string> search-query: "";
+    in-out property <string> suit-filter: "All";
+    in-out property <string> element-filter: "All";
+    in-out property <bool> favorites-only: false;
+    in property <[TarotCardSummary]> cards: [];
+    in property <TarotCardDetail> selected-card;
+    in-out property <int> detail-tab: 0;
+    in-out property <bool> card-face-up: true;
+
+    in-out property <string> selected-spread: "3-Card";
+    in property <[SpreadCardSlot]> drawn-spread: [];
+    in-out property <string> reading-notes: "";
+    in-out property <bool> reading-rang-true: false;
+
+    in property <int> cards-met-count: 0;
+    in property <QuizQuestionItem> current-quiz;
+    in-out property <int> quiz-selected-idx: -1;
+
+    in property <BirthCardInfo> user-birth-info;
+    in-out property <string> calc-date-input: "1996-05-14";
+    in-out property <string> compat-date-input: "1998-11-02";
+    in property <BirthCardInfo> calc-birth-info;
+    in property <string> compat-summary: "";
+    in-out property <bool> swap-strength-justice: false;
+
+    callback search-changed(string);
+    callback filter-changed(string, string, bool);
+    callback select-card(string);
+    callback toggle-favorite(string);
+    callback prev-card();
+    callback next-card();
+    callback draw-spread(string);
+    callback save-reading(string, bool);
+    callback next-quiz();
+    callback calculate-birth-date(string);
+    callback calculate-compatibility(string, string);
+    callback toggle-deck-numbering(bool);
+
+    background: transparent;
+
+    VerticalLayout {
+        width: parent.width;
+        height: parent.height;
+        padding: Theme.is-phone ? 14px : 26px;
+        spacing: 16px;
+
+        SectionHeader {
+            title: "Tarot Library";
+            subtitle: "Seventy-eight cards, the full Rider–Waite–Smith deck, and your own reflections.";
+        }
+
+        ReflectionDisclaimerBanner { }
+
+        HorizontalLayout {
+            spacing: 8px;
+            for tab[idx] in ["Browse", "Spreads", "Learn & Album", "Birth Arcana"] : PeacockChip {
+                label: tab;
+                selected: root.active-subtab == idx;
+                clicked => { root.active-subtab = idx; }
+            }
+        }
+
+        // Tab content fills the remaining height. An unconditional container is
+        // required because conditional (`if`) children do not receive stretch space.
+        Rectangle {
+        vertical-stretch: 1;
+
+        // TAB 0: BROWSE
+        if active-subtab == 0 : HorizontalLayout {
+            width: parent.width;
+            height: parent.height;
+            spacing: 18px;
+
+            VerticalLayout {
+                width: Theme.is-tablet-landscape ? 440px : parent.width;
+                spacing: 10px;
+
+                PeacockInput {
+                    text <=> root.search-query;
+                    placeholder: "Search card, keyword, number…";
+                    a11y-label: "Search tarot cards";
+                    edited(val) => { root.search-changed(val); }
+                }
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    for s in ["All", "Major", "Wands", "Cups", "Swords", "Pentacles"] : PeacockChip {
+                        label: s;
+                        selected: root.suit-filter == s;
+                        clicked => {
+                            root.suit-filter = s;
+                            root.filter-changed(root.suit-filter, root.element-filter, root.favorites-only);
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: 6px;
+                    for el in ["All", "Fire", "Water", "Air", "Earth"] : PeacockChip {
+                        label: el;
+                        selected: root.element-filter == el;
+                        clicked => {
+                            root.element-filter = el;
+                            root.filter-changed(root.suit-filter, root.element-filter, root.favorites-only);
+                        }
+                    }
+                    PeacockChip {
+                        label: "Favourites";
+                        selected: root.favorites-only;
+                        clicked => {
+                            root.favorites-only = !root.favorites-only;
+                            root.filter-changed(root.suit-filter, root.element-filter, root.favorites-only);
+                        }
+                    }
+                }
+
+                Flickable {
+                    vertical-stretch: 1;
+                    content-height: card-list.preferred-height + (Theme.is-phone ? 90px : 16px);
+                    card-list := VerticalLayout {
+                        width: parent.width;
+                        spacing: 6px;
+
+                        for card in root.cards : PeacockCard {
+                            highlighted: card.id == root.selected-card.id;
+                            height: 72px;
+
+                            HorizontalLayout {
+                                padding: 8px;
+                                spacing: 12px;
+                                alignment: center;
+
+                                Rectangle {
+                                    width: 38px;
+                                    height: 56px;
+                                    border-radius: Theme.radius-xs;
+                                    background: #0B0A10;
+                                    border-width: 1px;
+                                    border-color: Theme.border-gold;
+                                    clip: true;
+
+                                    Image {
+                                        width: parent.width;
+                                        height: parent.height;
+                                        source: card.image;
+                                        image-fit: cover;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: 2px;
+                                    Text {
+                                        text: card.name;
+                                        font-size: Theme.font-sm;
+                                        font-weight: 600;
+                                        color: Theme.text-primary;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: card.arcana + " · " + card.element;
+                                        font-size: Theme.font-2xs;
+                                        color: Theme.text-secondary;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: card.keywords;
+                                        font-size: Theme.font-2xs;
+                                        color: Theme.accent-primary;
+                                        overflow: elide;
+                                    }
+                                }
+
+                                Text {
+                                    text: card.is-favorite ? "★" : (card.is-met ? "•" : "");
+                                    font-size: Theme.font-md;
+                                    color: card.is-favorite ? Theme.accent-secondary : Theme.accent-primary;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    root.card-face-up = true;
+                                    root.select-card(card.id);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if Theme.is-tablet-landscape : PeacockCard {
+                horizontal-stretch: 1;
+                vertical-stretch: 1;
+                gold-trim: true;
+                elevated: true;
+
+                Flickable {
+                    width: parent.width;
+                    height: parent.height;
+                    content-height: detail-col.preferred-height + 28px;
+
+                    detail-col := VerticalLayout {
+                        width: parent.width;
+                        padding: 24px;
+                        spacing: 18px;
+
+                        HorizontalLayout {
+                            spacing: 24px;
+                            alignment: start;
+
+                            TarotCardView {
+                                card-name: root.selected-card.name;
+                                arcana-label: root.selected-card.arcana + " #" + root.selected-card.number;
+                                element: root.selected-card.element;
+                                keywords: root.selected-card.keywords;
+                                art: root.selected-card.image;
+                                face-up <=> root.card-face-up;
+                                card-width: 200px;
+                                card-height: 330px;
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 10px;
+
+                                Text {
+                                    text: "TAROT ATELIER";
+                                    font-size: 9px;
+                                    font-weight: 600;
+                                    letter-spacing: 2px;
+                                    color: Theme.accent-secondary;
+                                }
+
+                                HorizontalLayout {
+                                    alignment: space-between;
+                                    spacing: 10px;
+                                    Text {
+                                        text: root.selected-card.name;
+                                        font-family: Theme.font-display;
+                                        font-size: Theme.font-3xl;
+                                        font-weight: 600;
+                                        color: Theme.text-primary;
+                                        wrap: word-wrap;
+                                    }
+                                    IconButton {
+                                        icon: @image-url("../icons/heart.svg");
+                                        selected: root.selected-card.is-favorite;
+                                        tint: root.selected-card.is-favorite ? Theme.accent-secondary : Theme.text-secondary;
+                                        a11y-label: "Favourite card";
+                                        clicked => { root.toggle-favorite(root.selected-card.id); }
+                                    }
+                                }
+
+                                Rectangle { height: 1px; background: Theme.border; }
+
+                                Text {
+                                    text: root.selected-card.element
+                                        + " · " + root.selected-card.planet
+                                        + " · " + root.selected-card.zodiac;
+                                    font-size: Theme.font-xs;
+                                    color: Theme.accent-primary;
+                                    wrap: word-wrap;
+                                }
+
+                                Text {
+                                    text: root.selected-card.keywords;
+                                    font-size: Theme.font-sm;
+                                    color: Theme.accent-secondary;
+                                    wrap: word-wrap;
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    PeacockButton {
+                                        label: "Previous";
+                                        ghost: true;
+                                        clicked => { root.prev-card(); }
+                                    }
+                                    PeacockButton {
+                                        label: "Next";
+                                        ghost: true;
+                                        clicked => { root.next-card(); }
+                                    }
+                                }
+                            }
+                        }
+
+                        FeatherEyeDivider { label: "STUDY"; }
+
+                        VerticalLayout {
+                            spacing: 6px;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                for t[idx] in ["Overview", "Upright", "Reversed", "Love", "Work", "Growth"] : PeacockChip {
+                                    label: t;
+                                    selected: root.detail-tab == idx;
+                                    clicked => { root.detail-tab = idx; }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                for t[idx] in ["Shadow", "Symbolism", "Journal", "Affirmation", "Related"] : PeacockChip {
+                                    label: t;
+                                    selected: root.detail-tab == (idx + 6);
+                                    clicked => { root.detail-tab = idx + 6; }
+                                }
+                            }
+                        }
+
+                        PeacockCard {
+                            flush: true;
+                            VerticalLayout {
+                                padding: 18px;
+                                Text {
+                                    text:
+                                        root.detail-tab == 0 ? root.selected-card.overview :
+                                        root.detail-tab == 1 ? root.selected-card.upright :
+                                        root.detail-tab == 2 ? root.selected-card.reversed :
+                                        root.detail-tab == 3 ? root.selected-card.love :
+                                        root.detail-tab == 4 ? root.selected-card.work :
+                                        root.detail-tab == 5 ? root.selected-card.self-growth :
+                                        root.detail-tab == 6 ? root.selected-card.shadow :
+                                        root.detail-tab == 7 ? root.selected-card.symbolism :
+                                        root.detail-tab == 8 ? root.selected-card.journal-prompt :
+                                        root.detail-tab == 9 ? root.selected-card.affirmation :
+                                        root.selected-card.related-cards;
+                                    font-size: Theme.font-sm;
+                                    color: Theme.text-primary;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // TAB 1: SPREADS
+        if active-subtab == 1 : Flickable {
+            width: parent.width;
+            height: parent.height;
+            content-height: spread-col.preferred-height + 24px;
+            spread-col := VerticalLayout {
+                width: parent.width;
+                spacing: 16px;
+
+                HorizontalLayout {
+                    spacing: 8px;
+                    for sp in ["1-Card", "3-Card", "Relationship", "Celtic Cross"] : PeacockChip {
+                        label: sp;
+                        selected: root.selected-spread == sp;
+                        clicked => { root.selected-spread = sp; }
+                    }
+                    PeacockButton {
+                        label: "Shuffle & draw";
+                        primary: true;
+                        clicked => { root.draw-spread(root.selected-spread); }
+                    }
+                }
+
+                for slot in root.drawn-spread : PeacockCard {
+                    gold-trim: !slot.is-reversed;
+                    HorizontalLayout {
+                        padding: 14px;
+                        spacing: 16px;
+                        alignment: center;
+
+                        Rectangle {
+                            width: 64px;
+                            height: 96px;
+                            border-radius: Theme.radius-sm;
+                            background: #0B0A10;
+                            border-width: 1px;
+                            border-color: Theme.border-gold;
+                            clip: true;
+                            Image {
+                                width: parent.width;
+                                height: parent.height;
+                                source: slot.image;
+                                image-fit: cover;
+                                transform-rotation: slot.is-reversed ? 180deg : 0deg;
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 4px;
+                            Text {
+                                text: slot.position-label + " · " + slot.card-name + (slot.is-reversed ? " (reversed)" : "");
+                                font-family: Theme.font-display;
+                                font-size: Theme.font-lg;
+                                font-weight: 600;
+                                color: Theme.accent-secondary;
+                            }
+                            Text {
+                                text: slot.summary;
+                                font-size: Theme.font-xs;
+                                color: Theme.text-primary;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                FeatherEyeDivider { label: "READING JOURNAL"; }
+
+                PeacockInput {
+                    text <=> root.reading-notes;
+                    placeholder: "Record what surfaced…";
+                    multiline: true;
+                    a11y-label: "Reading journal notes";
+                }
+
+                HorizontalLayout {
+                    spacing: 10px;
+                    PeacockChip {
+                        label: root.reading-rang-true ? "Rang true · yes" : "Did it ring true?";
+                        selected: root.reading-rang-true;
+                        clicked => { root.reading-rang-true = !root.reading-rang-true; }
+                    }
+                    PeacockButton {
+                        label: "Save reading";
+                        primary: true;
+                        clicked => {
+                            root.save-reading(root.reading-notes, root.reading-rang-true);
+                            root.reading-notes = "";
+                        }
+                    }
+                }
+            }
+        }
+
+        // TAB 2: LEARN
+        if active-subtab == 2 : Flickable {
+            width: parent.width;
+            height: parent.height;
+            content-height: learn-col.preferred-height + 24px;
+            learn-col := VerticalLayout {
+                width: parent.width;
+                spacing: 18px;
+
+                PeacockCard {
+                    gold-trim: true;
+                    HorizontalLayout {
+                        padding: 20px;
+                        spacing: 22px;
+                        alignment: start;
+
+                        FeatherEyeProgressRing {
+                            completed: root.cards-met-count;
+                            total: 78;
+                            caption: "cards met";
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 6px;
+                            Text {
+                                text: "Peacock Collection";
+                                font-family: Theme.font-display;
+                                font-size: Theme.font-2xl;
+                                font-weight: 600;
+                                color: Theme.text-primary;
+                            }
+                            Text {
+                                text: "Each card you draw or study lights another feather-eye in your album.";
+                                font-size: Theme.font-sm;
+                                color: Theme.text-secondary;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                PeacockCard {
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 12px;
+
+                        Text {
+                            text: "Flashcard quiz";
+                            font-family: Theme.font-display;
+                            font-size: Theme.font-xl;
+                            font-weight: 600;
+                            color: Theme.accent-primary;
+                        }
+                        Text {
+                            text: root.current-quiz.prompt;
+                            font-size: Theme.font-md;
+                            color: Theme.text-primary;
+                            wrap: word-wrap;
+                        }
+
+                        for opt[idx] in [
+                            root.current-quiz.option-a,
+                            root.current-quiz.option-b,
+                            root.current-quiz.option-c,
+                            root.current-quiz.option-d,
+                        ] : PeacockButton {
+                            label: opt;
+                            active: root.quiz-selected-idx == idx;
+                            primary: root.quiz-selected-idx == idx && idx == root.current-quiz.correct-idx;
+                            danger: root.quiz-selected-idx == idx && idx != root.current-quiz.correct-idx;
+                            clicked => { root.quiz-selected-idx = idx; }
+                        }
+
+                        if root.quiz-selected-idx >= 0 : Text {
+                            text: root.quiz-selected-idx == root.current-quiz.correct-idx
+                                ? ("Correct. " + root.current-quiz.feedback)
+                                : ("Not quite. " + root.current-quiz.feedback);
+                            font-size: Theme.font-sm;
+                            color: root.quiz-selected-idx == root.current-quiz.correct-idx ? Theme.success : Theme.warning;
+                            wrap: word-wrap;
+                        }
+
+                        PeacockButton {
+                            label: "Next question";
+                            clicked => {
+                                root.quiz-selected-idx = -1;
+                                root.next-quiz();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // TAB 3: BIRTH ARCANA
+        if active-subtab == 3 : Flickable {
+            width: parent.width;
+            height: parent.height;
+            content-height: birth-col.preferred-height + 24px;
+            birth-col := VerticalLayout {
+                width: parent.width;
+                spacing: 16px;
+
+                PeacockCard {
+                    gold-trim: true;
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 10px;
+                        Text {
+                            text: "Birth card calculator";
+                            font-family: Theme.font-display;
+                            font-size: Theme.font-2xl;
+                            font-weight: 600;
+                            color: Theme.accent-secondary;
+                        }
+                        Text {
+                            text: "The Greer method, computed entirely on this device.";
+                            font-size: Theme.font-xs;
+                            color: Theme.text-secondary;
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            PeacockInput {
+                                horizontal-stretch: 1;
+                                text <=> root.calc-date-input;
+                                placeholder: "YYYY-MM-DD";
+                                a11y-label: "Birth date YYYY-MM-DD";
+                            }
+                            PeacockButton {
+                                label: "Calculate";
+                                primary: true;
+                                clicked => { root.calculate-birth-date(root.calc-date-input); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 10px;
+                            PeacockInput {
+                                horizontal-stretch: 1;
+                                text <=> root.compat-date-input;
+                                placeholder: "Compare date";
+                                a11y-label: "Second birth date for compatibility";
+                            }
+                            PeacockButton {
+                                label: "Compatibility";
+                                clicked => { root.calculate-compatibility(root.calc-date-input, root.compat-date-input); }
+                            }
+                        }
+                        PeacockChip {
+                            label: root.swap-strength-justice
+                                ? "Order · Justice 8 / Strength 11"
+                                : "Order · Strength 8 / Justice 11";
+                            selected: root.swap-strength-justice;
+                            clicked => {
+                                root.swap-strength-justice = !root.swap-strength-justice;
+                                root.toggle-deck-numbering(root.swap-strength-justice);
+                            }
+                        }
+                        if root.compat-summary != "" : Text {
+                            text: root.compat-summary;
+                            font-size: Theme.font-sm;
+                            color: Theme.accent-primary;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                PeacockCard {
+                    highlighted: true;
+                    VerticalLayout {
+                        padding: 24px;
+                        spacing: 12px;
+
+                        Text {
+                            text: root.calc-birth-info.title != "" ? root.calc-birth-info.title : root.user-birth-info.title;
+                            font-family: Theme.font-display;
+                            font-size: Theme.font-3xl;
+                            font-weight: 600;
+                            color: Theme.accent-secondary;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: "Personality " + (root.calc-birth-info.title != "" ? root.calc-birth-info.personality-name : root.user-birth-info.personality-name)
+                                + " · Soul " + (root.calc-birth-info.title != "" ? root.calc-birth-info.soul-name : root.user-birth-info.soul-name);
+                            font-size: Theme.font-sm;
+                            font-weight: 600;
+                            color: Theme.accent-primary;
+                        }
+                        Text {
+                            text: root.calc-birth-info.title != "" ? root.calc-birth-info.personality-text : root.user-birth-info.personality-text;
+                            font-size: Theme.font-sm;
+                            color: Theme.text-primary;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: root.calc-birth-info.title != "" ? root.calc-birth-info.soul-text : root.user-birth-info.soul-text;
+                            font-size: Theme.font-sm;
+                            color: Theme.text-secondary;
+                            wrap: word-wrap;
+                        }
+                        FeatherEyeDivider { label: "COMBINED DYNAMIC"; }
+                        Text {
+                            text: root.calc-birth-info.title != "" ? root.calc-birth-info.combined-dynamic : root.user-birth-info.combined-dynamic;
+                            font-size: Theme.font-sm;
+                            color: Theme.text-primary;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: "Strengths · " + (root.calc-birth-info.title != "" ? root.calc-birth-info.strengths : root.user-birth-info.strengths);
+                            font-size: Theme.font-sm;
+                            color: Theme.success;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: "Challenges · " + (root.calc-birth-info.title != "" ? root.calc-birth-info.challenges : root.user-birth-info.challenges);
+                            font-size: Theme.font-sm;
+                            color: Theme.warning;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: "Advice · " + (root.calc-birth-info.title != "" ? root.calc-birth-info.advice : root.user-birth-info.advice);
+                            font-size: Theme.font-sm;
+                            color: Theme.text-primary;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: "Journal prompt · " + (root.calc-birth-info.title != "" ? root.calc-birth-info.journal-prompt : root.user-birth-info.journal-prompt);
+                            font-size: Theme.font-sm;
+                            font-weight: 600;
+                            color: Theme.accent-secondary;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+        }
+    }
+}

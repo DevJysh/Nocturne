@@ -1,0 +1,631 @@
+import { Theme } from "../theme.slint";
+import { VoiceNoteItem } from "../models.slint";
+import { FeatherFanWaveform } from "../components/waveform_fan.slint";
+import { FeatherEyeAvatar, FeatherEyeDivider, FeatherEyeEmblem } from "../components/feather_eye.slint";
+import {
+    PeacockButton, PeacockChip, PeacockInput, PeacockCard
+} from "../components/common_controls.slint";
+
+// Voice Notes Screen: Hold to record, breathing feather-fan waveform, voice diary / letter / time capsule
+export component VoiceScreen inherits Rectangle {
+    in property <[VoiceNoteItem]> voice-notes: [];
+    in-out property <bool> is-recording: false;
+    in property <float> mic-level: 0.45;
+    in-out property <bool> whisper-mode: false;
+    in-out property <bool> skip-silence: false;
+    in-out property <string> playback-speed: "1.0x";
+    in-out property <string> draft-capsule-title: "";
+    in-out property <string> draft-capsule-date: "";
+
+    callback toggle-record();
+    callback save-voice-diary(string);
+    callback seal-time-capsule(string, string);
+    callback play-voice-note(string);
+
+    background: transparent;
+
+    Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-height: v-col.preferred-height + 24px;
+
+        v-col := VerticalLayout {
+            width: parent.width;
+            padding: Theme.is-phone ? 12px : 18px;
+            spacing: 14px;
+
+            PeacockCard {
+                gold-trim: is-recording;
+                highlighted: true;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+
+                    Text {
+                        text: is-recording ? "Recording encrypted voice note..." : "Voice Studio (Mic requested only on record)";
+                        font-size: Theme.font-md;
+                        font-weight: 700;
+                        color: is-recording ? Theme.accent-secondary : Theme.text-primary;
+                        horizontal-alignment: center;
+                    }
+
+                    FeatherFanWaveform {
+                        active: root.is-recording;
+                        level: root.mic-level;
+                    }
+
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 10px;
+                        PeacockButton {
+                            label: is-recording ? "Stop & Encrypt" : "Record Voice Note";
+                            primary: !is-recording;
+                            danger: is-recording;
+                            clicked => { root.toggle-record(); }
+                        }
+                        PeacockButton {
+                            label: "Voice Diary";
+                            clicked => { root.save-voice-diary("Spoken reflection"); }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        PeacockChip {
+                            label: whisper-mode ? "Whisper Mode: On" : "Whisper Mode";
+                            selected: whisper-mode;
+                            clicked => { root.whisper-mode = !root.whisper-mode; }
+                        }
+                        PeacockChip {
+                            label: skip-silence ? "Skip Silence: On" : "Skip Silence";
+                            selected: skip-silence;
+                            clicked => { root.skip-silence = !root.skip-silence; }
+                        }
+                        PeacockChip {
+                            label: "Speed " + playback-speed;
+                            clicked => {
+                                root.playback-speed =
+                                    root.playback-speed == "1.0x" ? "1.25x" :
+                                    root.playback-speed == "1.25x" ? "1.5x" : "1.0x";
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Time Capsule creator
+            PeacockCard {
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 8px;
+                    Text {
+                        text: "Seal a Voice Time Capsule";
+                        font-size: Theme.font-sm;
+                        font-weight: 700;
+                        color: Theme.accent-primary;
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        PeacockInput {
+                            horizontal-stretch: 1;
+                            text <=> root.draft-capsule-title;
+                            placeholder: "Capsule title (e.g. Letter to future me)";
+                        }
+                        PeacockInput {
+                            width: 120px;
+                            text <=> root.draft-capsule-date;
+                            placeholder: "YYYY-MM-DD";
+                        }
+                        PeacockButton {
+                            label: "Seal";
+                            primary: true;
+                            clicked => {
+                                if root.draft-capsule-title != "" {
+                                    root.seal-time-capsule(root.draft-capsule-title, root.draft-capsule-date);
+                                    root.draft-capsule-title = "";
+                                    root.draft-capsule-date = "";
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            FeatherEyeDivider { label: "Voice Notes & Capsules"; }
+
+            for vn in root.voice-notes : PeacockCard {
+                HorizontalLayout {
+                    padding: 12px;
+                    spacing: 12px;
+                    alignment: space-between;
+
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 3px;
+                        Text {
+                            text: (vn.is-capsule ? "[Capsule] " : "") + vn.title;
+                            font-size: Theme.font-sm;
+                            font-weight: 700;
+                            color: vn.is-locked-capsule ? Theme.accent-secondary : Theme.text-primary;
+                        }
+                        Text {
+                            text: vn.is-locked-capsule
+                                ? ("Sealed until " + vn.unlock-date)
+                                : (vn.duration-str + " · " + vn.transcript-preview);
+                            font-size: Theme.font-xs;
+                            color: Theme.text-secondary;
+                            overflow: elide;
+                        }
+                    }
+
+                    PeacockButton {
+                        label: vn.is-locked-capsule ? "Sealed" : "Play";
+                        enabled: !vn.is-locked-capsule;
+                        clicked => { root.play-voice-note(vn.id); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Hidden Vault Screen (Shadow Fan Crimson aesthetic, secondary lock gate)
+export component VaultScreen inherits Rectangle {
+    in property <bool> vault-unlocked: false;
+    in-out property <string> vault-pin-input: "";
+    in property <[string]> vault-items: [];
+    in-out property <string> new-secret-text: "";
+
+    callback unlock-vault(string);
+    callback lock-vault();
+    callback add-vault-item(string);
+
+    background: transparent;
+
+    VerticalLayout {
+        width: parent.width;
+        height: parent.height;
+        padding: Theme.is-phone ? 12px : 20px;
+        spacing: 14px;
+
+        PeacockCard {
+            highlighted: true;
+            VerticalLayout {
+                padding: 18px;
+                spacing: 10px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    HorizontalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 10px;
+                        FeatherEyeEmblem { size: 32px; lit: true; }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            Text {
+                                text: "Hidden Vault · Shadow Fan";
+                                font-size: Theme.font-lg;
+                                font-weight: 700;
+                                color: Theme.text-primary;
+                                wrap: word-wrap;
+                            }
+                            Text {
+                                text: "Second-lock sanctuary for private notes & secret voice recordings.";
+                                font-size: Theme.font-xs;
+                                color: Theme.text-secondary;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                    if vault-unlocked : PeacockButton {
+                        label: "Seal Vault";
+                        danger: true;
+                        clicked => { root.lock-vault(); }
+                    }
+                }
+            }
+        }
+
+        if !vault-unlocked : VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            PeacockCard {
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                Text {
+                    text: "Secondary Vault Lock";
+                    font-size: Theme.font-md;
+                    font-weight: 700;
+                    color: Theme.accent-secondary;
+                }
+                PeacockInput {
+                    text <=> root.vault-pin-input;
+                    placeholder: "Enter vault passcode";
+                    password: true;
+                    accepted => {
+                        root.unlock-vault(root.vault-pin-input);
+                        root.vault-pin-input = "";
+                    }
+                }
+                PeacockButton {
+                    label: "Open Hidden Vault";
+                    primary: true;
+                    clicked => {
+                        root.unlock-vault(root.vault-pin-input);
+                        root.vault-pin-input = "";
+                    }
+                }
+            }
+            }
+        }
+
+        if vault-unlocked : VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 10px;
+
+            HorizontalLayout {
+                spacing: 8px;
+                PeacockInput {
+                    horizontal-stretch: 1;
+                    text <=> root.new-secret-text;
+                    placeholder: "Add encrypted vault note...";
+                }
+                PeacockButton {
+                    label: "Store";
+                    primary: true;
+                    clicked => {
+                        if root.new-secret-text != "" {
+                            root.add-vault-item(root.new-secret-text);
+                            root.new-secret-text = "";
+                        }
+                    }
+                }
+            }
+
+            Flickable {
+                vertical-stretch: 1;
+                content-height: v-items.preferred-height + 16px;
+                v-items := VerticalLayout {
+                    width: parent.width;
+                    spacing: 8px;
+                    for secret in root.vault-items : PeacockCard {
+                        VerticalLayout {
+                            padding: 12px;
+                            Text {
+                                text: secret;
+                                font-size: Theme.font-sm;
+                                color: Theme.text-primary;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Settings, Accessibility, Security, Backup & Weekly Reflection Report Screen
+export component SettingsScreen inherits Rectangle {
+    in-out property <string> user-birthdate: "1996-05-14";
+    in-out property <string> user-name: "";
+    in-out property <string> user-bio: "";
+    in property <image> user-avatar;
+    in property <bool> user-has-avatar: false;
+    in-out property <string> backup-passphrase: "";
+    in property <string> weekly-report-text: "";
+    in property <int> intruder-log-count: 0;
+    in property <string> backup-status: "";
+
+    callback theme-changed(int);
+    callback birthdate-saved(string);
+    callback save-profile(string, string, string);
+    callback pick-profile-avatar();
+    callback export-encrypted-backup(string);
+    callback export-markdown();
+    callback refresh-weekly-report();
+    callback lock-now();
+
+    background: transparent;
+
+    Flickable {
+        width: parent.width;
+        height: parent.height;
+        content-height: set-col.preferred-height + 32px;
+
+        set-col := VerticalLayout {
+            width: parent.width;
+            padding: Theme.is-phone ? 12px : 20px;
+            spacing: 14px;
+
+            // Theme selector
+            PeacockCard {
+                gold-trim: true;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    Text {
+                        text: "Appearance & Theme";
+                        font-size: Theme.font-md;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        PeacockChip {
+                            label: "Peacock (Default)";
+                            selected: Theme.mode == 0;
+                            clicked => { Theme.mode = 0; root.theme-changed(0); }
+                        }
+                        PeacockChip {
+                            label: "Shadow Fan";
+                            selected: Theme.mode == 1;
+                            clicked => { Theme.mode = 1; root.theme-changed(1); }
+                        }
+                        PeacockChip {
+                            label: "Light";
+                            selected: Theme.mode == 2;
+                            clicked => { Theme.mode = 2; root.theme-changed(2); }
+                        }
+                    }
+                }
+            }
+
+            // Accessibility & Performance toggles
+            PeacockCard {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    Text {
+                        text: "Accessibility & Motion";
+                        font-size: Theme.font-md;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        if !Theme.is-phone : PeacockChip {
+                            label: Theme.large-text ? "Large Text: On" : "Large Text";
+                            selected: Theme.large-text;
+                            clicked => { Theme.large-text = !Theme.large-text; }
+                        }
+                        if !Theme.is-phone : PeacockChip {
+                            label: Theme.high-contrast ? "High Contrast: On" : "High Contrast";
+                            selected: Theme.high-contrast;
+                            clicked => { Theme.high-contrast = !Theme.high-contrast; }
+                        }
+                        if !Theme.is-phone : PeacockChip {
+                            label: Theme.reduce-motion ? "Reduce Motion: On" : "Reduce Motion";
+                            selected: Theme.reduce-motion;
+                            clicked => { Theme.reduce-motion = !Theme.reduce-motion; }
+                        }
+                        if !Theme.is-phone : PeacockChip {
+                            label: Theme.performance-mode ? "Performance Mode: On" : "Performance Mode";
+                            selected: Theme.performance-mode;
+                            clicked => { Theme.performance-mode = !Theme.performance-mode; }
+                        }
+                    }
+                    if Theme.is-phone : VerticalLayout {
+                        spacing: 8px;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            PeacockChip {
+                                label: Theme.large-text ? "Large Text: On" : "Large Text";
+                                selected: Theme.large-text;
+                                clicked => { Theme.large-text = !Theme.large-text; }
+                            }
+                            PeacockChip {
+                                label: Theme.high-contrast ? "Contrast: On" : "High Contrast";
+                                selected: Theme.high-contrast;
+                                clicked => { Theme.high-contrast = !Theme.high-contrast; }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            PeacockChip {
+                                label: Theme.reduce-motion ? "Motion: Off" : "Reduce Motion";
+                                selected: Theme.reduce-motion;
+                                clicked => { Theme.reduce-motion = !Theme.reduce-motion; }
+                            }
+                            PeacockChip {
+                                label: Theme.performance-mode ? "Performance: On" : "Performance";
+                                selected: Theme.performance-mode;
+                                clicked => { Theme.performance-mode = !Theme.performance-mode; }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Your own profile
+            PeacockCard {
+                gold-trim: true;
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    Text {
+                        text: "Your Profile";
+                        font-size: Theme.font-md;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+                    HorizontalLayout {
+                        spacing: 14px;
+                        alignment: start;
+                        Rectangle {
+                            width: 76px;
+                            height: 76px;
+                            background: transparent;
+                            FeatherEyeAvatar {
+                                initials: root.user-name != "" ? root.user-name : "You";
+                                size: 76px;
+                                glow: true;
+                                photo: root.user-avatar;
+                                has-photo: root.user-has-avatar;
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.pick-profile-avatar(); }
+                            }
+                        }
+                        VerticalLayout {
+                            vertical-stretch: 1;
+                            alignment: center;
+                            spacing: 2px;
+                            Text {
+                                text: "Your portrait";
+                                font-size: Theme.font-sm;
+                                font-weight: 600;
+                                color: Theme.text-primary;
+                            }
+                            Text {
+                                text: "Tap to change · stored only on this device";
+                                font-size: Theme.font-2xs;
+                                color: Theme.text-muted;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                    PeacockInput {
+                        text <=> root.user-name;
+                        placeholder: "Your name";
+                    }
+                    PeacockInput {
+                        text <=> root.user-bio;
+                        placeholder: "A line about you";
+                    }
+                    Text {
+                        text: "Everything you write stays encrypted on this device.";
+                        font-size: Theme.font-2xs;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        PeacockInput {
+                            horizontal-stretch: 1;
+                            text <=> root.user-birthdate;
+                            placeholder: "Birthday (YYYY-MM-DD)";
+                        }
+                        PeacockButton {
+                            label: "Save profile";
+                            primary: true;
+                            clicked => {
+                                root.save-profile(root.user-name, root.user-bio, root.user-birthdate);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Security & Privacy status
+            PeacockCard {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 6px;
+                    Text {
+                        text: "Security & Offline Guarantee";
+                        font-size: Theme.font-md;
+                        font-weight: 700;
+                        color: Theme.accent-primary;
+                    }
+                    Text {
+                        text: "• SQLCipher encrypted database + Argon2id key derivation + zeroize";
+                        wrap: word-wrap;
+                        font-size: Theme.font-xs;
+                        color: Theme.text-secondary;
+                    }
+                    Text {
+                        text: "• FLAG_SECURE enabled (screenshots blocked, hidden in recents)";
+                        wrap: word-wrap;
+                        font-size: Theme.font-xs;
+                        color: Theme.text-secondary;
+                    }
+                    Text {
+                        text: "• Zero INTERNET/network permissions · Notifications hide content by default";
+                        wrap: word-wrap;
+                        font-size: Theme.font-xs;
+                        color: Theme.text-secondary;
+                    }
+                    Text {
+                        text: "• Failed unlock intruder log entries: " + root.intruder-log-count;
+                        wrap: word-wrap;
+                        font-size: Theme.font-xs;
+                        color: Theme.accent-secondary;
+                    }
+                }
+            }
+
+            // Encrypted Backup & Export
+            PeacockCard {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+                    Text {
+                        text: "Encrypted Backup (XChaCha20-Poly1305) & Export";
+                        wrap: word-wrap;
+                        font-size: Theme.font-md;
+                        font-weight: 700;
+                        color: Theme.text-primary;
+                    }
+                    PeacockInput {
+                        width: parent.width;
+                        text <=> root.backup-passphrase;
+                        placeholder: "Backup encryption passphrase";
+                        password: true;
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        PeacockButton {
+                            label: "Create Backup";
+                            primary: true;
+                            clicked => {
+                                root.export-encrypted-backup(root.backup-passphrase);
+                                root.backup-passphrase = "";
+                            }
+                        }
+                        PeacockButton {
+                            label: "Export Markdown";
+                            clicked => { root.export-markdown(); }
+                        }
+                    }
+                    if root.backup-status != "" : Text {
+                        text: root.backup-status;
+                        font-size: Theme.font-xs;
+                        color: Theme.success;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            // Weekly Reflection Report
+            PeacockCard {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 8px;
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text {
+                            text: "Weekly Reflection Report (Local)";
+                            font-size: Theme.font-md;
+                            font-weight: 700;
+                            color: Theme.accent-secondary;
+                        }
+                        PeacockButton {
+                            label: "Refresh";
+                            ghost: true;
+                            clicked => { root.refresh-weekly-report(); }
+                        }
+                    }
+                    Text {
+                        text: root.weekly-report-text != "" ? root.weekly-report-text : "Tap Refresh to compute your local mood × tarot × people summary.";
+                        font-size: Theme.font-sm;
+                        color: Theme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}

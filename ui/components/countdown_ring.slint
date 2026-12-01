@@ -1,0 +1,108 @@
+import { Theme } from "../theme.slint";
+import { EventCountdownItem } from "../models.slint";
+import { FeatherEyeEmblem } from "feather_eye.slint";
+
+// Live countdown ring for birthdays and custom anniversaries
+export component CountdownRing inherits Rectangle {
+    in property <EventCountdownItem> item;
+    in property <bool> compact: false;
+    callback clicked();
+
+    height: compact ? 74px : 96px;
+    border-radius: Theme.radius-md;
+    background: item.is-today ? Theme.surface-elevated : Theme.surface;
+    border-width: item.is-today ? 2px : 1px;
+    border-color: item.is-today ? Theme.accent-secondary : Theme.border;
+
+    accessible-role: button;
+    accessible-label: item.person-name + " " + item.event-kind + " " + item.countdown-text;
+
+    HorizontalLayout {
+        padding: compact ? 10px : 14px;
+        spacing: 12px;
+        alignment: stretch;
+
+        // Ring badge
+        Rectangle {
+            width: compact ? 52px : 64px;
+            height: compact ? 52px : 64px;
+            y: (parent.height - self.height) / 2;
+            border-radius: self.width / 2;
+            background: Theme.bg-deep;
+            border-width: 2px;
+            border-color: item.is-today ? Theme.accent-secondary : Theme.accent-primary;
+
+            VerticalLayout {
+                alignment: center;
+                Text {
+                    text: item.is-today ? "TODAY" : (item.days-remaining + "d");
+                    font-size: item.is-today ? Theme.font-xs : Theme.font-md;
+                    font-weight: 700;
+                    color: item.is-today ? Theme.accent-secondary : Theme.accent-primary;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+
+        // Details
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 3px;
+
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: item.person-name;
+                    font-size: Theme.font-md;
+                    font-weight: 700;
+                    color: Theme.text-primary;
+                    overflow: elide;
+                }
+                if item.milestone-label != "" : Rectangle {
+                    height: 20px;
+                    border-radius: 10px;
+                    background: Theme.accent-violet;
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        Text {
+                            text: item.milestone-label;
+                            font-size: 10px;
+                            font-weight: 700;
+                            color: Theme.cream;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+
+            Text {
+                text: item.event-kind + " · " + item.countdown-text;
+                font-size: Theme.font-xs;
+                color: item.is-today ? Theme.accent-secondary : Theme.text-secondary;
+                overflow: elide;
+            }
+
+            if !compact && item.arcana-badge != "" : Text {
+                text: "Arcana: " + item.arcana-badge;
+                font-size: 11px;
+                color: Theme.text-muted;
+                overflow: elide;
+            }
+        }
+
+        if item.is-today : FeatherEyeEmblem {
+            size: 26px;
+            y: (parent.height - self.height) / 2;
+            lit: true;
+            pulsing: true;
+            gold-shimmer: true;
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}

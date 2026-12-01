@@ -1,0 +1,238 @@
+// Shared Slint data models exposed to Rust (crates/app)
+
+export struct EventCountdownItem {
+    id: string,
+    person-name: string,
+    event-kind: string,
+    countdown-text: string,
+    days-remaining: int,
+    is-today: bool,
+    milestone-label: string,
+    arcana-badge: string,
+}
+
+export struct TarotCardSummary {
+    id: string,
+    number: int,
+    name: string,
+    arcana: string,
+    suit: string,
+    element: string,
+    planet: string,
+    zodiac: string,
+    keywords: string,
+    is-favorite: bool,
+    is-met: bool,
+    image: image,
+}
+
+export struct TarotCardDetail {
+    id: string,
+    number: int,
+    name: string,
+    arcana: string,
+    suit: string,
+    element: string,
+    planet: string,
+    zodiac: string,
+    keywords: string,
+    overview: string,
+    upright: string,
+    reversed: string,
+    love: string,
+    work: string,
+    self-growth: string,
+    shadow: string,
+    symbolism: string,
+    journal-prompt: string,
+    affirmation: string,
+    related-cards: string,
+    is-favorite: bool,
+    is-met: bool,
+    image: image,
+}
+
+export struct BirthCardInfo {
+    pair-id: string,
+    title: string,
+    personality-name: string,
+    soul-name: string,
+    third-name: string,
+    has-third: bool,
+    personality-text: string,
+    soul-text: string,
+    combined-dynamic: string,
+    strengths: string,
+    challenges: string,
+    advice: string,
+    journal-prompt: string,
+}
+
+export struct SpreadCardSlot {
+    position-label: string,
+    card-id: string,
+    card-name: string,
+    is-reversed: bool,
+    summary: string,
+    image: image,
+}
+
+export struct DiaryEntryItem {
+    id: string,
+    date-str: string,
+    title: string,
+    preview: string,
+    body: string,
+    mood: int,
+    mood-label: string,
+    weather: string,
+    tags-text: string,
+    is-pinned: bool,
+    is-favorite: bool,
+    photo-count: int,
+    has-voice: bool,
+}
+
+export struct NoteItem {
+    id: string,
+    title: string,
+    preview: string,
+    body: string,
+    folder: string,
+    tags-text: string,
+    is-pinned: bool,
+    is-archived: bool,
+    updated-at: string,
+}
+
+export struct PersonItem {
+    id: string,
+    name: string,
+    nickname: string,
+    relationship: string,
+    circle: string,
+    circle-idx: int,
+    birthday: string,
+    last-contact-days: int,
+    needs-nudge: bool,
+    arcana-label: string,
+    likes: string,
+    dislikes: string,
+    gift-ideas: string,
+    private-notes: string,
+    interaction-count: int,
+    mentions-count: int,
+    phone: string,
+    email: string,
+    address: string,
+    socials: string,
+    how-met: string,
+    tags-text: string,
+    avatar: image,
+    has-avatar: bool,
+    photo-count: int,
+    note-count: int,
+}
+
+// Editor draft sent to Rust when saving a person.
+export struct PersonDraft {
+    id: string,
+    name: string,
+    nickname: string,
+    relationship: string,
+    circle: string,
+    birthday: string,
+    phone: string,
+    email: string,
+    address: string,
+    socials: string,
+    how-met: string,
+    likes: string,
+    dislikes: string,
+    gift-ideas: string,
+    private-notes: string,
+    tags: string,
+    nudge-days: int,
+}
+
+export struct PersonNoteItem {
+    id: string,
+    date-str: string,
+    body: string,
+}
+
+export struct PersonPhotoItem {
+    name: string,
+    image: image,
+}
+
+export struct PersonFieldItem {
+    index: int,
+    label: string,
+    value: string,
+}
+
+export struct InteractionItem {
+    id: string,
+    date-str: string,
+    kind: string,
+    note: string,
+}
+
+
+export struct GroupItem {
+    id: string,
+    name: string,
+    member-count: int,
+    nudge-days: int,
+    color-idx: int,
+}
+
+export struct GraphNodeItem {
+    id: string,
+    label: string,
+    x-norm: float,
+    y-norm: float,
+    circle-idx: int,
+    arcana-badge: string,
+    is-center: bool,
+}
+
+export struct GraphEdgeItem {
+    x1-norm: float,
+    y1-norm: float,
+    x2-norm: float,
+    y2-norm: float,
+    weight: float,
+    kind-idx: int,
+}
+
+export struct VoiceNoteItem {
+    id: string,
+    title: string,
+    duration-str: string,
+    created-at: string,
+    transcript-preview: string,
+    is-capsule: bool,
+    unlock-date: string,
+    is-locked-capsule: bool,
+    is-vault: bool,
+    person-name: string,
+}
+
+export struct SuggestionItem {
+    kind: string,
+    title: string,
+    body: string,
+    action-label: string,
+}
+
+export struct QuizQuestionItem {
+    prompt: string,
+    option-a: string,
+    option-b: string,
+    option-c: string,
+    option-d: string,
+    correct-idx: int,
+    feedback: string,
+}

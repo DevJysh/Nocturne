@@ -1,0 +1,34 @@
+[package]
+name = "nocturne-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+name = "nocturne_app"
+path = "src/lib.rs"
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "nocturne-desktop"
+path = "src/main.rs"
+
+[dependencies]
+nocturne-db = { path = "../db" }
+nocturne-events = { path = "../events" }
+nocturne-tarot = { path = "../tarot" }
+nocturne-platform = { path = "../platform" }
+
+slint.workspace = true
+chrono.workspace = true
+uuid.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { version = "1.9", features = ["backend-android-activity-06"] }
+jni.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true

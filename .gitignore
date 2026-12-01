@@ -1,0 +1,24 @@
+/target
+Cargo.lock
+**/*.rs.bk
+*.pdb
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/*.iml
+android/app/src/main/jniLibs/
+*.keystore
+*.jks
+*.apk
+*.aab
+
+# Editor / OS
+.DS_Store
+.vscode/
+.idea/
+*.swp
+*~

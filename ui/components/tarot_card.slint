@@ -1,0 +1,197 @@
+import { Theme } from "../theme.slint";
+import { FeatherEyeEmblem } from "feather_eye.slint";
+
+// A tap-to-flip tarot card using the real Rider–Waite–Smith artwork on the face
+// and an engraved peacock-feather back.
+export component TarotCardView inherits Rectangle {
+    in property <string> card-name: "The Star";
+    in property <string> arcana-label: "Major Arcana XVII";
+    in property <string> element: "Air";
+    in property <string> keywords: "hope · clarity · renewal";
+    in property <image> art;
+    in property <bool> reversed: false;
+    in-out property <bool> face-up: true;
+    in property <length> card-width: 196px;
+    in property <length> card-height: 310px;
+    callback flipped(bool);
+
+    width: card-width;
+    height: card-height;
+    background: transparent;
+
+    property <angle> flip-angle: face-up ? 0deg : 180deg;
+    animate flip-angle { duration: Theme.anim-slow; easing: ease-in-out; }
+
+    property <float> scale-x: max(0.04, abs(cos(flip-angle)));
+    property <bool> show-front: flip-angle < 90deg;
+
+    // Cast shadow / reveal glow
+    Rectangle {
+        x: (parent.width - self.width) / 2 + 4px;
+        y: 10px;
+        width: (parent.width - 14px) * scale-x;
+        height: parent.height - 14px;
+        border-radius: Theme.radius-lg;
+        background: show-front ? Theme.accent-primary : Theme.accent-violet;
+        opacity: 0.22;
+        drop-shadow-color: #00000066;
+        drop-shadow-blur: 28px;
+        drop-shadow-offset-y: 12px;
+    }
+
+    // Card body, horizontally squashed for the flip perspective
+    Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: 0;
+        width: parent.width * scale-x;
+        height: parent.height;
+        border-radius: Theme.radius-md;
+        background: Theme.surface-elevated;
+        border-width: 1.5px;
+        border-color: Theme.border-gold;
+        clip: true;
+        drop-shadow-color: #00000080;
+        drop-shadow-blur: 22px;
+        drop-shadow-offset-y: 10px;
+
+        // FRONT FACE — real artwork
+        if show-front : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: #0B0A10;
+
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: root.art;
+                image-fit: cover;
+                transform-rotation: root.reversed ? 180deg : 0deg;
+            }
+
+            // Soft legibility scrim at the foot of the card
+            Rectangle {
+                y: parent.height - 74px;
+                width: parent.width;
+                height: 74px;
+                background: @linear-gradient(180deg, #050A08 0%, #050A08E6 45%, #050A08F5 100%);
+            }
+
+            // Gold hairline frame
+            Rectangle {
+                x: 6px;
+                y: 6px;
+                width: parent.width - 12px;
+                height: parent.height - 12px;
+                border-radius: Theme.radius-sm;
+                background: transparent;
+                border-width: 1px;
+                border-color: #E6C06C66;
+            }
+
+            VerticalLayout {
+                padding: 12px;
+                spacing: 4px;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: root.arcana-label;
+                        font-size: Theme.font-2xs;
+                        font-weight: 600;
+                        letter-spacing: 0.8px;
+                        color: #F6F0DF;
+                        overflow: elide;
+                    }
+                    if root.reversed : Text {
+                        text: "REVERSED";
+                        font-size: 9px;
+                        font-weight: 700;
+                        letter-spacing: 0.8px;
+                        color: Theme.danger;
+                    }
+                }
+
+                VerticalLayout {
+                    spacing: 1px;
+                    Text {
+                        text: root.card-name;
+                        font-family: Theme.font-display;
+                        font-size: Theme.font-lg;
+                        font-weight: 600;
+                        color: #F6F0DF;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: root.element + " · " + root.keywords;
+                        font-size: 9px;
+                        color: #C9C2AE;
+                        horizontal-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+
+        // BACK FACE — engraved peacock feather-eye
+        if !show-front : Rectangle {
+            width: parent.width;
+            height: parent.height;
+            background: @linear-gradient(160deg, #0B2A24 0%, #071A17 52%, #0A1024 100%);
+
+            Rectangle {
+                x: 8px;
+                y: 8px;
+                width: parent.width - 16px;
+                height: parent.height - 16px;
+                border-radius: Theme.radius-sm;
+                background: transparent;
+                border-width: 1px;
+                border-color: #E6C06C55;
+            }
+
+            VerticalLayout {
+                padding: 18px;
+                alignment: center;
+                spacing: 16px;
+
+                FeatherEyeEmblem { size: 30px; lit: true; }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 12px;
+                    FeatherEyeEmblem { size: 34px; lit: true; }
+                    FeatherEyeEmblem { size: 58px; lit: true; gold-shimmer: true; pulsing: true; }
+                    FeatherEyeEmblem { size: 34px; lit: true; }
+                }
+                FeatherEyeEmblem { size: 30px; lit: true; }
+                Text {
+                    text: "NOCTURNE";
+                    font-family: Theme.font-display;
+                    font-size: Theme.font-md;
+                    font-weight: 600;
+                    letter-spacing: 4px;
+                    color: Theme.accent-secondary;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: "ARCANA";
+                    font-size: 9px;
+                    letter-spacing: 3px;
+                    color: Theme.text-secondary;
+                    horizontal-alignment: center;
+                }
+            }
+        }
+    }
+
+    TouchArea {
+        mouse-cursor: pointer;
+        accessible-role: button;
+        accessible-label: face-up ? ("Flip " + card-name + " face down") : ("Reveal " + card-name);
+        clicked => {
+            root.face-up = !root.face-up;
+            root.flipped(root.face-up);
+        }
+    }
+}
